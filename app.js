@@ -643,6 +643,7 @@
                 .map((c) => {
                   const last = c.messages[c.messages.length - 1];
                   const previewText = last.voice ? `🎙️ Аудіоповідомлення (${last.voice.duration})` : last.text;
+                  const shortDate = last.from === "system" ? "15 лис" : last.time.split("·")[0].trim();
                   const logged = c.evidenceId ? hasEvidence(c.evidenceId) : true;
                   const hasVoice = c.messages.some((m) => Boolean(m.voice));
                   return `
@@ -656,7 +657,7 @@
                       <div class="chat-row-info">
                         <div class="chat-row-top">
                           <span class="chat-row-name">${escapeHtml(c.name)}${hasVoice ? " 🎙️" : ""}</span>
-                          <span class="chat-row-time">${escapeHtml(last.time.split("·")[0].trim())} ›</span>
+                          <span class="chat-row-time">${escapeHtml(shortDate)} ›</span>
                         </div>
                         <div class="chat-row-preview">${escapeHtml(previewText)}</div>
                       </div>

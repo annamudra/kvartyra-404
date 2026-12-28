@@ -1057,7 +1057,8 @@ button {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  height: 730px;
+  height: min(668px, calc(100vh - 165px));
+  min-height: 590px;
   position: relative;
 }
 
@@ -1768,14 +1769,14 @@ button {
 
 .pin-keypad {
   display: grid;
-  grid-template-columns: repeat(3, 68px);
-  gap: 12px 18px;
+  grid-template-columns: repeat(3, 62px);
+  gap: 10px 16px;
   justify-content: center;
 }
 
 .pin-key {
-  width: 68px;
-  height: 68px;
+  width: 62px;
+  height: 62px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.13);
   border: 0.5px solid rgba(255, 255, 255, 0.08);
