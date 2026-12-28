@@ -1,0 +1,2054 @@
+// ============================================================================
+// «КВАРТИРА № 404» v2.0 — Повний рушій: SFX, Голосові, Клік-CCTV, Дошка ниток
+// ============================================================================
+
+(function () {
+  const DATA = window.CASE_DATA;
+  const STORAGE_KEY = "kvartyra404_save_v2";
+
+  function defaultState() {
+    return {
+      started: false,
+      activeTab: "apartment",
+      activeSubtab: "evidence",
+      evidenceFilter: "all",
+      collectedEvidence: ["ev_box_note", "ev_police_report"],
+      inspectedZones: [],
+      selectedZone: null,
+      phoneView: "home",
+      phoneSubId: null,
+      unlockedNotes: [],
+      openTranscripts: {},
+      activeCctv: "cam_2140",
+      compareMode: false,
+      compareLeft: "cam_2140",
+      compareRight: "cam_2214",
+      activeSuspect: "marko",
+      askedQuestions: {},
+      brokenConfrontations: {},
+      dialogueHistory: {
+        marko: [{ kind: "suspect", speaker: DATA.suspects.marko.name, text: DATA.suspects.marko.intro }],
+        olena: [{ kind: "suspect", speaker: DATA.suspects.olena.name, text: DATA.suspects.olena.intro }],
+        roman: [{ kind: "suspect", speaker: DATA.suspects.roman.name, text: DATA.suspects.roman.intro }],
+        daryna: [{ kind: "suspect", speaker: DATA.suspects.daryna.name, text: DATA.suspects.daryna.intro }]
+      },
+      boardLinksFound: [],
+      verdictDraft: {},
+      playerNotes: "",
+      solvedTrueEnding: false,
+      elapsedSeconds: 0,
+      hintsUsed: 0,
+      sfxEnabled: true
+    };
+  }
+
+  let state = loadState();
+  let pinBuffer = "";
+  let selectedBoardNode = null;
+  let rainAudio = null;
+  let sfxCtx = null;
+  let activeVoiceAudio = null;
+  let activeVoiceSrc = null;
+  let typewriterTimer = null;
+  let typewriterFinishFn = null;
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("kvartyra404_save_v1");
+      if (!raw) return defaultState();
+      const parsed = JSON.parse(raw);
+      return Object.assign(defaultState(), parsed);
+    } catch {
+      return defaultState();
+    }
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  function hasEvidence(id) {
+    return state.collectedEvidence.includes(id);
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function formatTime(sec) {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  // ==========================================================================
+  // WEB AUDIO: ТАКТИЛЬНІ МІКРОЗВУКИ (SFX) ТА НІЧНИЙ ДОЩ
+  // ==========================================================================
+  function getSfxCtx() {
+    if (!state.sfxEnabled) return null;
+    try {
+      if (!sfxCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        sfxCtx = new Ctx();
+      }
+      if (sfxCtx.state === "suspended") sfxCtx.resume();
+      return sfxCtx;
+    } catch {
+      return null;
+    }
+  }
+
+  function playTone(freq, duration, type = "sine", vol = 0.08, delay = 0) {
+    const ctx = getSfxCtx();
+    if (!ctx) return;
+    const t = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + duration + 0.02);
+  }
+
+  const SFX = {
+    pinKey() { playTone(620, 0.06, "triangle", 0.05); },
+    pinError() {
+      playTone(190, 0.14, "sawtooth", 0.06, 0);
+      playTone(150, 0.18, "sawtooth", 0.06, 0.12);
+    },
+    pinUnlock() {
+      playTone(523.25, 0.14, "sine", 0.08, 0);
+      playTone(659.25, 0.14, "sine", 0.08, 0.09);
+      playTone(783.99, 0.28, "sine", 0.09, 0.18);
+    },
+    evidenceFound() {
+      playTone(440, 0.12, "triangle", 0.06, 0);
+      playTone(587.33, 0.22, "sine", 0.07, 0.08);
+    },
+    forensicHit() {
+      playTone(587.33, 0.12, "triangle", 0.08, 0);
+      playTone(880, 0.26, "sine", 0.09, 0.09);
+    },
+    forensicMiss() {
+      playTone(230, 0.12, "triangle", 0.05, 0);
+    },
+    contradictionBoom() {
+      playTone(98, 0.42, "sawtooth", 0.11, 0);
+      playTone(146.83, 0.45, "triangle", 0.1, 0.04);
+      playTone(220, 0.5, "sine", 0.07, 0.1);
+      if (navigator.vibrate) { try { navigator.vibrate([40, 30, 70]); } catch {} }
+    },
+    threadConnect() {
+      playTone(392, 0.11, "triangle", 0.07, 0);
+      playTone(523.25, 0.2, "sine", 0.08, 0.07);
+    },
+    verdictSuccess() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, 0.28, "sine", 0.08, i * 0.1));
+    }
+  };
+
+  function toggleSfx() {
+    state.sfxEnabled = !state.sfxEnabled;
+    saveState();
+    const btn = document.getElementById("sfx-btn");
+    btn.textContent = state.sfxEnabled ? "🔔" : "🔕";
+    btn.classList.toggle("active-sound", state.sfxEnabled);
+    btn.setAttribute("aria-pressed", String(state.sfxEnabled));
+    if (state.sfxEnabled) SFX.pinKey();
+  }
+
+  function toggleRainSound() {
+    const btn = document.getElementById("sound-btn");
+    if (rainAudio && rainAudio.running) {
+      rainAudio.gain.gain.setTargetAtTime(0.0001, rainAudio.ctx.currentTime, 0.2);
+      setTimeout(() => {
+        if (rainAudio && !rainAudio.running) rainAudio.ctx.suspend();
+      }, 300);
+      rainAudio.running = false;
+      btn.textContent = "🔇";
+      btn.classList.remove("active-sound");
+      btn.setAttribute("aria-pressed", "false");
+      return;
+    }
+    try {
+      if (!rainAudio) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const bufferSize = 2 * ctx.sampleRate;
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const output = buffer.getChannelData(0);
+        let lastOut = 0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          output[i] = (lastOut + 0.03 * white) / 1.03;
+          lastOut = output[i];
+          output[i] *= 1.6;
+        }
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        const filter = ctx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.value = 950;
+        const gain = ctx.createGain();
+        gain.gain.value = 0.001;
+        source.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        source.start();
+        rainAudio = { ctx, gain, running: true };
+      } else {
+        rainAudio.ctx.resume();
+        rainAudio.running = true;
+      }
+      rainAudio.gain.gain.setTargetAtTime(0.08, rainAudio.ctx.currentTime, 0.35);
+      btn.textContent = "🌧️";
+      btn.classList.add("active-sound");
+      btn.setAttribute("aria-pressed", "true");
+    } catch {
+      showToast("АУДІО", "Браузер обмежив відтворення звуку.");
+    }
+  }
+
+  function stopVoicePlayback() {
+    if (activeVoiceAudio) {
+      activeVoiceAudio.pause();
+      activeVoiceAudio = null;
+      activeVoiceSrc = null;
+    }
+  }
+
+  // ---------- ДОКАЗИ ТА TOAST ----------
+  function collectEvidence(id, silent = false) {
+    if (!id || !DATA.evidence[id] || hasEvidence(id)) return false;
+    state.collectedEvidence.push(id);
+    saveState();
+    updateCounters();
+    if (!silent) {
+      SFX.evidenceFound();
+      const ev = DATA.evidence[id];
+      showToast("НОВИЙ ДОКАЗ У БЛОКНОТІ", `${ev.icon} ${ev.title}`);
+    }
+    return true;
+  }
+
+  function showToast(label, text) {
+    const container = document.getElementById("toast-container");
+    const el = document.createElement("div");
+    el.className = "toast";
+    el.innerHTML = `<strong>${escapeHtml(label)}</strong><span>${escapeHtml(text)}</span>`;
+    container.appendChild(el);
+    setTimeout(() => {
+      el.style.opacity = "0";
+      el.style.transition = "opacity 0.3s ease";
+      setTimeout(() => el.remove(), 320);
+    }, 3600);
+  }
+
+  // ---------- ПОВНОЕКРАННИЙ LIGHTBOX (ЗУМ) ----------
+  function openLightboxImage(src, title) {
+    const modal = document.getElementById("lightbox-modal");
+    const stage = document.getElementById("lightbox-stage");
+    const zoomBtn = document.getElementById("lightbox-zoom-btn");
+    document.getElementById("lightbox-title").textContent = title || "Перегляд зображення";
+    stage.innerHTML = `<img src="${src}" alt="${escapeHtml(title || "")}" class="lightbox-img" id="lb-target" />`;
+    zoomBtn.dataset.zoomed = "0";
+    zoomBtn.textContent = "🔍 Збільшити 1.7×";
+    modal.classList.remove("hidden");
+  }
+
+  function openLightboxHtml(html, title) {
+    const modal = document.getElementById("lightbox-modal");
+    const stage = document.getElementById("lightbox-stage");
+    const zoomBtn = document.getElementById("lightbox-zoom-btn");
+    document.getElementById("lightbox-title").textContent = title || "Перегляд документа";
+    stage.innerHTML = `<div class="lightbox-doc-wrap" id="lb-target">${html}</div>`;
+    zoomBtn.dataset.zoomed = "0";
+    zoomBtn.textContent = "🔍 Збільшити";
+    modal.classList.remove("hidden");
+  }
+
+  // ---------- ДОСТУПНІСТЬ ПЕРЕХРЕСНИХ ПИТАНЬ (NEW) ----------
+  function isQuestionUnlocked(q) {
+    if (q.requiresBreak && !state.brokenConfrontations[q.requiresBreak]) return false;
+    if (q.requiresEvidence && !q.requiresEvidence.every((id) => hasEvidence(id))) return false;
+    if (q.requiresAnyEvidence && !q.requiresAnyEvidence.some((id) => hasEvidence(id))) return false;
+    return true;
+  }
+
+  function isCrossQuestion(q) {
+    return Boolean(q.requiresBreak || q.requiresEvidence || q.requiresAnyEvidence);
+  }
+
+  function getNewQuestionCountForSuspect(suspect) {
+    return suspect.questions.filter(
+      (q) => isCrossQuestion(q) && isQuestionUnlocked(q) && !state.askedQuestions[q.id]
+    ).length;
+  }
+
+  // ---------- ПЕРЕМИКАННЯ ВКЛАДОК ТА ЛІЧИЛЬНИКИ ----------
+  function switchTab(tabId) {
+    stopVoicePlayback();
+    state.activeTab = tabId;
+    saveState();
+
+    document.querySelectorAll(".tab-panel").forEach((p) => {
+      p.classList.toggle("active", p.id === `tab-${tabId}`);
+    });
+    document.querySelectorAll(".nav-tab, .mobile-tab").forEach((b) => {
+      b.classList.toggle("active", b.dataset.tab === tabId);
+    });
+
+    if (tabId === "apartment") renderApartment();
+    if (tabId === "phone") renderPhone();
+    if (tabId === "surveillance") renderSurveillance();
+    if (tabId === "interrogations") renderInterrogations();
+    if (tabId === "notebook") renderNotebook();
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  function switchSubtab(subId) {
+    state.activeSubtab = subId;
+    selectedBoardNode = null;
+    saveState();
+    document.querySelectorAll(".subtab-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.subtab === subId);
+    });
+    document.querySelectorAll(".subtab-panel").forEach((p) => {
+      p.classList.toggle("active", p.id === `subtab-${subId}`);
+    });
+    renderNotebook();
+  }
+
+  function updateCounters() {
+    document.getElementById("evidence-count").textContent = state.collectedEvidence.length;
+    document.getElementById("zones-found-count").textContent =
+      `${state.inspectedZones.length} / ${DATA.apartmentHotspots.length}`;
+
+    const phoneDone =
+      hasEvidence("ev_chat_marko") &&
+      hasEvidence("ev_chat_olena_sms") &&
+      hasEvidence("ev_chat_daryna") &&
+      hasEvidence("ev_smart_speaker") &&
+      hasEvidence("ev_gallery_clues") &&
+      hasEvidence("ev_vault_1910") &&
+      hasEvidence("ev_vault_4827");
+    document.getElementById("phone-badge").classList.toggle("hidden", phoneDone);
+
+    const totalNewQs = Object.values(DATA.suspects).reduce(
+      (acc, s) => acc + getNewQuestionCountForSuspect(s),
+      0
+    );
+    const intBadge = document.getElementById("interrogations-badge");
+    intBadge.textContent = String(totalNewQs);
+    intBadge.classList.toggle("hidden", totalNewQs === 0);
+
+    const boardBadge = document.getElementById("board-sub-badge");
+    if (boardBadge) {
+      boardBadge.textContent = `${state.boardLinksFound.length}/${DATA.board.links.length}`;
+    }
+  }
+
+  // ==========================================================================
+  // ВКЛАДКА 1: КВАРТИРА № 404
+  // ==========================================================================
+  function renderApartment() {
+    const layer = document.getElementById("hotspots-layer");
+    const quickBar = document.getElementById("zone-quick-bar");
+    layer.innerHTML = "";
+    quickBar.innerHTML = "";
+
+    DATA.apartmentHotspots.forEach((zone, idx) => {
+      const found = state.inspectedZones.includes(zone.id);
+      const selected = state.selectedZone === zone.id;
+
+      const pin = document.createElement("button");
+      pin.type = "button";
+      pin.className = `hotspot-pin${found ? " found" : ""}${selected ? " selected" : ""}`;
+      pin.style.left = `${zone.x}%`;
+      pin.style.top = `${zone.y}%`;
+      pin.title = zone.label;
+      pin.textContent = found ? "✓" : String(idx + 1);
+      pin.addEventListener("click", () => inspectZone(zone.id));
+      layer.appendChild(pin);
+
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = `zone-chip${found ? " found" : ""}${selected ? " active" : ""}`;
+      chip.innerHTML = `<span>${idx + 1}. ${escapeHtml(zone.shortLabel)}</span><span class="zone-status">${found ? "✓" : "•"}</span>`;
+      chip.addEventListener("click", () => inspectZone(zone.id));
+      quickBar.appendChild(chip);
+    });
+
+    const inspector = document.getElementById("zone-inspector");
+    if (!state.selectedZone) {
+      inspector.innerHTML = `
+        <div class="inspector-placeholder">
+          <div class="placeholder-icon">🔦</div>
+          <h3>Оглянь кімнату</h3>
+          <p>Натискай на підсвічені точки на фото квартири або на кнопки під ним, щоб дослідити стіл, ноутбук, келихи, диван та передпокій.</p>
+          <div class="mini-tip">Усі знайдені зачіпки автоматично потрапляють у твій Блокнот, на Дошку зв’язків і в Допити.</div>
+        </div>
+      `;
+      return;
+    }
+    const zone = DATA.apartmentHotspots.find((z) => z.id === state.selectedZone);
+    if (!zone) return;
+
+    inspector.innerHTML = `
+      <div class="inspector-head">
+        <h3>${escapeHtml(zone.label)}</h3>
+        <span class="badge-found">✓ У Блокноті</span>
+      </div>
+      <p class="inspector-desc">${zone.description}</p>
+      <div class="zoomable-doc" id="zone-artifact-zoom" title="Натисни, щоб збільшити документ">
+        ${zone.artifactHtml}
+        <span class="zoom-hint-tag">🔍 Натисни, щоб роздивитися ближче</span>
+      </div>
+    `;
+
+    inspector.querySelector("#zone-artifact-zoom").addEventListener("click", () => {
+      openLightboxHtml(zone.artifactHtml, zone.label);
+    });
+  }
+
+  function inspectZone(zoneId) {
+    const zone = DATA.apartmentHotspots.find((z) => z.id === zoneId);
+    if (!zone) return;
+    state.selectedZone = zoneId;
+    if (!state.inspectedZones.includes(zoneId)) {
+      state.inspectedZones.push(zoneId);
+    }
+    const isNew = collectEvidence(zone.evidenceId);
+    if (!isNew) SFX.pinKey();
+    saveState();
+    updateCounters();
+    renderApartment();
+  }
+
+  // ==========================================================================
+  // ВКЛАДКА 2: ВІРТУАЛЬНИЙ СМАРТФОН + СПРАВЖНІ ГОЛОСОВІ
+  // ==========================================================================
+  function renderPhone() {
+    const screen = document.getElementById("phone-screen");
+
+    if (state.phoneView === "home") {
+      stopVoicePlayback();
+      const chatLeft = ["ev_chat_marko", "ev_chat_olena_sms", "ev_chat_daryna"].filter((e) => !hasEvidence(e)).length;
+      const vaultLeft = ["ev_vault_1910", "ev_vault_4827"].filter((e) => !hasEvidence(e)).length;
+      const galleryDone = hasEvidence("ev_gallery_clues");
+      const smartDone = hasEvidence("ev_smart_speaker");
+
+      screen.innerHTML = `
+        <div class="phone-wallpaper-head">
+          <div class="phone-clock">21:42</div>
+          <div class="phone-date">Резервний iPhone · Соломія Кравчук</div>
+        </div>
+        <div class="phone-app-grid">
+          <button class="phone-app-tile" data-app="chats" type="button">
+            <span class="app-dot${chatLeft === 0 ? " done" : ""}">${chatLeft === 0 ? "✓" : chatLeft}</span>
+            <span class="phone-app-icon">💬</span>
+            <span class="phone-app-name">Чати</span>
+            <span class="phone-app-sub">5 діалогів · 🎙️ 3</span>
+          </button>
+          <button class="phone-app-tile" data-app="gallery" type="button">
+            <span class="app-dot${galleryDone ? " done" : ""}">${galleryDone ? "✓" : "3"}</span>
+            <span class="phone-app-icon">🖼️</span>
+            <span class="phone-app-name">Галерея</span>
+            <span class="phone-app-sub">Документи й фото</span>
+          </button>
+          <button class="phone-app-tile" data-app="notes" type="button">
+            <span class="app-dot${vaultLeft === 0 ? " done" : ""}">${vaultLeft === 0 ? "✓" : `🔒${vaultLeft}`}</span>
+            <span class="phone-app-icon">🔐</span>
+            <span class="phone-app-name">Сейф нотаток</span>
+            <span class="phone-app-sub">Захищені файли</span>
+          </button>
+          <button class="phone-app-tile" data-app="smarthome" type="button">
+            <span class="app-dot${smartDone ? " done" : ""}">${smartDone ? "✓" : "!"}</span>
+            <span class="phone-app-icon">🎵</span>
+            <span class="phone-app-name">Розумний дім</span>
+            <span class="phone-app-sub">Wi-Fi та колонка</span>
+          </button>
+          <button class="phone-app-tile" data-app="calls" type="button" style="grid-column: 1 / -1; flex-direction: row; justify-content: center; padding: 14px;">
+            <span class="phone-app-icon" style="font-size:1.35rem;">📞</span>
+            <span class="phone-app-name">Журнал дзвінків (14–15 лис.)</span>
+          </button>
+        </div>
+      `;
+
+      screen.querySelectorAll("[data-app]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          SFX.pinKey();
+          state.phoneView = btn.dataset.app;
+          state.phoneSubId = null;
+          pinBuffer = "";
+          saveState();
+          renderPhone();
+        });
+      });
+    } else if (state.phoneView === "chats") {
+      renderPhoneChats(screen);
+    } else if (state.phoneView === "calls") {
+      renderPhoneCalls(screen);
+    } else if (state.phoneView === "gallery") {
+      renderPhoneGallery(screen);
+    } else if (state.phoneView === "notes") {
+      renderPhoneNotes(screen);
+    } else if (state.phoneView === "smarthome") {
+      renderPhoneSmartHome(screen);
+    }
+
+    renderPhoneGuideProgress();
+  }
+
+  function renderPhoneChats(screen) {
+    if (!state.phoneSubId) {
+      stopVoicePlayback();
+      screen.innerHTML = `
+        <div class="phone-subhead">
+          <button class="phone-back-btn" id="p-back-home" type="button">← Назад</button>
+          <h4>Повідомлення</h4>
+        </div>
+        <div class="chat-list">
+          ${DATA.phone.chats
+            .map((c) => {
+              const last = c.messages[c.messages.length - 1];
+              const previewText = last.voice ? `🎙️ Голосове повідомлення (${last.voice.duration})` : last.text;
+              const logged = c.evidenceId ? hasEvidence(c.evidenceId) : true;
+              const hasVoice = c.messages.some((m) => Boolean(m.voice));
+              return `
+                <button class="chat-row" data-chat="${c.id}" type="button">
+                  ${
+                    c.avatar
+                      ? `<img src="${c.avatar}" alt="${escapeHtml(c.name)}" class="chat-avatar" />`
+                      : `<div class="chat-avatar">${escapeHtml(c.initials || "?")}</div>`
+                  }
+                  <div class="chat-row-info">
+                    <div class="chat-row-name">${escapeHtml(c.name)} ${hasVoice ? "🎙️" : ""} ${c.evidenceId && !logged ? "🟡" : c.evidenceId ? "✅" : ""}</div>
+                    <div class="chat-row-preview">${escapeHtml(previewText)}</div>
+                  </div>
+                </button>
+              `;
+            })
+            .join("")}
+        </div>
+      `;
+      screen.querySelector("#p-back-home").addEventListener("click", goPhoneHome);
+      screen.querySelectorAll("[data-chat]").forEach((b) => {
+        b.addEventListener("click", () => {
+          SFX.pinKey();
+          state.phoneSubId = b.dataset.chat;
+          saveState();
+          renderPhone();
+        });
+      });
+      return;
+    }
+
+    const chat = DATA.phone.chats.find((c) => c.id === state.phoneSubId);
+    if (!chat) {
+      state.phoneSubId = null;
+      renderPhone();
+      return;
+    }
+
+    const isLogged = chat.evidenceId && hasEvidence(chat.evidenceId);
+    const barHeights = [34, 62, 48, 86, 70, 40, 92, 65, 50, 78, 95, 55, 42, 74, 60, 38, 82, 46];
+
+    screen.innerHTML = `
+      <div class="phone-subhead">
+        <button class="phone-back-btn" id="p-back-chats" type="button">← Чати</button>
+        <div>
+          <h4>${escapeHtml(chat.name)}</h4>
+          <div style="font-size:0.72rem; color:var(--text-muted);">${escapeHtml(chat.subtitle)}</div>
+        </div>
+      </div>
+      <div class="chat-thread">
+        ${chat.messages
+          .map((m, idx) => {
+            if (m.voice) {
+              const vid = `${chat.id}_v_${idx}`;
+              const showTr = Boolean(state.openTranscripts[vid]);
+              const isPlayingThis = activeVoiceSrc === m.voice.src && activeVoiceAudio && !activeVoiceAudio.paused;
+              return `
+                <div class="bubble ${m.from}">
+                  <span class="bubble-time">${escapeHtml(m.time)} · 🎙️ Голосове</span>
+                  <div class="voice-msg" data-voice-wrap="${vid}" data-src="${m.voice.src}">
+                    <div class="voice-controls">
+                      <button class="voice-play-btn" data-play-voice="${vid}" type="button" aria-label="Прослухати голосове">
+                        ${isPlayingThis ? "⏸" : "▶"}
+                      </button>
+                      <div class="voice-wave" id="wave_${vid}">
+                        ${barHeights.map((h) => `<span class="voice-bar" style="height:${h}%"></span>`).join("")}
+                      </div>
+                      <span class="voice-dur" id="dur_${vid}">${escapeHtml(m.voice.duration)}</span>
+                    </div>
+                    <button class="voice-transcript-toggle" data-toggle-tr="${vid}" type="button">
+                      ${showTr ? "▲ Сховати розшифровку" : "📝 Показати розшифровку"}
+                    </button>
+                    ${showTr ? `<div class="voice-transcript-box">${escapeHtml(m.voice.transcript)}</div>` : ""}
+                  </div>
+                </div>
+              `;
+            }
+            return `
+              <div class="bubble ${m.from}">
+                <span class="bubble-time">${escapeHtml(m.time)}</span>
+                ${escapeHtml(m.text)}
+              </div>
+            `;
+          })
+          .join("")}
+      </div>
+      ${
+        chat.evidenceId
+          ? `<button id="log-chat-ev" class="btn btn-amber btn-sm ${isLogged ? "logged" : ""}" style="width:100%;" type="button">
+              ${isLogged ? "✓ Зафіксовано в доказах" : `📌 ${escapeHtml(chat.evidenceBtnLabel)}`}
+            </button>`
+          : ""
+      }
+    `;
+
+    screen.querySelector("#p-back-chats").addEventListener("click", () => {
+      stopVoicePlayback();
+      state.phoneSubId = null;
+      saveState();
+      renderPhone();
+    });
+
+    screen.querySelectorAll("[data-toggle-tr]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const vid = btn.dataset.toggleTr;
+        state.openTranscripts[vid] = !state.openTranscripts[vid];
+        saveState();
+        renderPhone();
+      });
+    });
+
+    screen.querySelectorAll("[data-play-voice]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const vid = btn.dataset.playVoice;
+        const wrap = screen.querySelector(`[data-voice-wrap="${vid}"]`);
+        const src = wrap.dataset.src;
+        toggleVoiceMessage(vid, src, btn);
+      });
+    });
+
+    const logBtn = screen.querySelector("#log-chat-ev");
+    if (logBtn) {
+      logBtn.addEventListener("click", () => {
+        collectEvidence(chat.evidenceId);
+        renderPhone();
+      });
+    }
+  }
+
+  function toggleVoiceMessage(vid, src, playBtn) {
+    if (activeVoiceAudio && activeVoiceSrc === src) {
+      if (!activeVoiceAudio.paused) {
+        activeVoiceAudio.pause();
+        playBtn.textContent = "▶";
+      } else {
+        activeVoiceAudio.play();
+        playBtn.textContent = "⏸";
+      }
+      return;
+    }
+
+    stopVoicePlayback();
+    const audio = new Audio(src);
+    activeVoiceAudio = audio;
+    activeVoiceSrc = src;
+    playBtn.textContent = "⏸";
+
+    audio.addEventListener("timeupdate", () => {
+      const wave = document.getElementById(`wave_${vid}`);
+      const durEl = document.getElementById(`dur_${vid}`);
+      if (!wave || !audio.duration) return;
+      const ratio = audio.currentTime / audio.duration;
+      const bars = wave.querySelectorAll(".voice-bar");
+      const lit = Math.ceil(ratio * bars.length);
+      bars.forEach((b, i) => b.classList.toggle("played", i < lit));
+      if (durEl) durEl.textContent = formatTime(Math.floor(audio.currentTime));
+    });
+
+    audio.addEventListener("ended", () => {
+      playBtn.textContent = "▶";
+      const wave = document.getElementById(`wave_${vid}`);
+      if (wave) wave.querySelectorAll(".voice-bar").forEach((b) => b.classList.remove("played"));
+      activeVoiceSrc = null;
+      activeVoiceAudio = null;
+    });
+
+    audio.play().catch(() => {
+      playBtn.textContent = "▶";
+      showToast("АУДІО", "Натисни «📝 Показати розшифровку», щоб прочитати текст голосового.");
+    });
+  }
+
+  function renderPhoneCalls(screen) {
+    screen.innerHTML = `
+      <div class="phone-subhead">
+        <button class="phone-back-btn" id="p-back-home" type="button">← Назад</button>
+        <h4>Журнал дзвінків</h4>
+      </div>
+      ${DATA.phone.calls
+        .map(
+          (c) => `
+        <div class="call-item ${c.type}">
+          <div>
+            <div class="call-name">${c.type === "missed" ? "📵" : c.type === "out" ? "↗️" : "↙️"} ${escapeHtml(c.name)}</div>
+            <div class="call-note">${escapeHtml(c.note)}</div>
+          </div>
+          <div class="call-time">
+            <div>${escapeHtml(c.time)}</div>
+            <div>${escapeHtml(c.duration)}</div>
+          </div>
+        </div>
+      `
+        )
+        .join("")}
+    `;
+    screen.querySelector("#p-back-home").addEventListener("click", goPhoneHome);
+  }
+
+  function renderPhoneGallery(screen) {
+    const logged = hasEvidence("ev_gallery_clues");
+    screen.innerHTML = `
+      <div class="phone-subhead">
+        <button class="phone-back-btn" id="p-back-home" type="button">← Назад</button>
+        <h4>Галерея (3 файли)</h4>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:14px; margin-bottom:14px;">
+        ${DATA.phone.gallery
+          .map(
+            (g, idx) => `
+          <div>
+            <div style="font-size:0.78rem; color:var(--amber); font-family:var(--font-mono); margin-bottom:4px;">${escapeHtml(g.date)} · ${escapeHtml(g.title)}</div>
+            <div class="zoomable-doc" data-gal-zoom="${idx}" title="Відкрити на весь екран">
+              ${g.html}
+              <span class="zoom-hint-tag">🔍 Відкрити у збільшенні</span>
+            </div>
+          </div>
+        `
+          )
+          .join("")}
+      </div>
+      <button id="log-gallery-btn" class="btn btn-amber btn-sm ${logged ? "logged" : ""}" style="width:100%;" type="button">
+        ${logged ? "✓ Фото доказів збережено в Блокноті" : "📌 Додати всі 3 знімки в докази"}
+      </button>
+    `;
+    screen.querySelector("#p-back-home").addEventListener("click", goPhoneHome);
+    screen.querySelectorAll("[data-gal-zoom]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const g = DATA.phone.gallery[Number(el.dataset.galZoom)];
+        openLightboxHtml(g.html, `${g.title} (${g.date})`);
+      });
+    });
+    screen.querySelector("#log-gallery-btn").addEventListener("click", () => {
+      collectEvidence("ev_gallery_clues");
+      renderPhone();
+    });
+  }
+
+  function renderPhoneSmartHome(screen) {
+    const logged = hasEvidence(DATA.phone.smartHome.evidenceId);
+    screen.innerHTML = `
+      <div class="phone-subhead">
+        <button class="phone-back-btn" id="p-back-home" type="button">← Назад</button>
+        <h4>Розумний дім · кв. 404</h4>
+      </div>
+      <div class="smart-log-box">
+        <h5>📡 ЖУРНАЛ WI-FI РОУТЕРА</h5>
+        ${DATA.phone.smartHome.wifiLogs
+          .map(
+            (r) => `
+          <div class="smart-row ${r.highlight ? "hl" : ""}">
+            <strong>${escapeHtml(r.time)} · ${escapeHtml(r.device)}</strong>
+            ${escapeHtml(r.event)}
+          </div>
+        `
+          )
+          .join("")}
+      </div>
+      <div class="smart-log-box">
+        <h5>🔊 КОЛОНКА MARSHALL ACTON II</h5>
+        ${DATA.phone.smartHome.speakerLogs
+          .map(
+            (r) => `
+          <div class="smart-row ${r.highlight ? "hl" : ""}">
+            <strong>${escapeHtml(r.time)}</strong>
+            ${escapeHtml(r.action)}
+          </div>
+        `
+          )
+          .join("")}
+      </div>
+      <button id="log-smart-btn" class="btn btn-amber btn-sm ${logged ? "logged" : ""}" style="width:100%;" type="button">
+        ${logged ? "✓ Лог «Розумного дому» зафіксовано" : "📌 Зафіксувати лог Wi-Fi та колонки"}
+      </button>
+    `;
+    screen.querySelector("#p-back-home").addEventListener("click", goPhoneHome);
+    screen.querySelector("#log-smart-btn").addEventListener("click", () => {
+      collectEvidence(DATA.phone.smartHome.evidenceId);
+      renderPhone();
+    });
+  }
+
+  function renderPhoneNotes(screen) {
+    if (!state.phoneSubId) {
+      screen.innerHTML = `
+        <div class="phone-subhead">
+          <button class="phone-back-btn" id="p-back-home" type="button">← Назад</button>
+          <h4>Нотатки та Сейф</h4>
+        </div>
+        ${DATA.phone.notes
+          .map((n) => {
+            const isUnlocked = !n.locked || state.unlockedNotes.includes(n.id);
+            return `
+              <div class="note-card ${isUnlocked && n.locked ? "unlocked" : ""}" data-note="${n.id}">
+                <div class="note-title">${isUnlocked && n.locked ? "🔓 " + escapeHtml(n.title.replace("🔒 ", "")) : escapeHtml(n.title)}</div>
+                <div class="note-meta">${escapeHtml(n.date)} · ${isUnlocked ? "Відкрито" : "Потрібен 4-значний PIN"}</div>
+              </div>
+            `;
+          })
+          .join("")}
+      `;
+      screen.querySelector("#p-back-home").addEventListener("click", goPhoneHome);
+      screen.querySelectorAll("[data-note]").forEach((card) => {
+        card.addEventListener("click", () => {
+          SFX.pinKey();
+          state.phoneSubId = card.dataset.note;
+          pinBuffer = "";
+          saveState();
+          renderPhone();
+        });
+      });
+      return;
+    }
+
+    const note = DATA.phone.notes.find((n) => n.id === state.phoneSubId);
+    if (!note) {
+      state.phoneSubId = null;
+      renderPhone();
+      return;
+    }
+
+    const isUnlocked = !note.locked || state.unlockedNotes.includes(note.id);
+    if (isUnlocked) {
+      screen.innerHTML = `
+        <div class="phone-subhead">
+          <button class="phone-back-btn" id="p-back-notes" type="button">← Нотатки</button>
+          <h4>${escapeHtml(note.title.replace("🔒 ", ""))}</h4>
+        </div>
+        <div class="note-full-text">${escapeHtml(note.content)}</div>
+      `;
+      screen.querySelector("#p-back-notes").addEventListener("click", () => {
+        state.phoneSubId = null;
+        saveState();
+        renderPhone();
+      });
+      return;
+    }
+
+    screen.innerHTML = `
+      <div class="phone-subhead">
+        <button class="phone-back-btn" id="p-back-notes" type="button">← Нотатки</button>
+        <h4>Зашифрована нотатка</h4>
+      </div>
+      <div class="pin-box">
+        <div class="pin-hint"><strong>Підказка:</strong> ${escapeHtml(note.hint)}</div>
+        <div id="pin-dots" class="pin-dots">
+          ${[0, 1, 2, 3].map((i) => `<div class="pin-dot">${pinBuffer[i] ? escapeHtml(pinBuffer[i]) : "•"}</div>`).join("")}
+        </div>
+        <div id="pin-error" class="pin-error"></div>
+        <div class="pin-keypad">
+          ${["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "⌫"]
+            .map((k) => `<button class="pin-key ${k === "C" || k === "⌫" ? "action" : ""}" data-key="${k}" type="button">${k}</button>`)
+            .join("")}
+        </div>
+      </div>
+    `;
+
+    screen.querySelector("#p-back-notes").addEventListener("click", () => {
+      state.phoneSubId = null;
+      pinBuffer = "";
+      saveState();
+      renderPhone();
+    });
+
+    screen.querySelectorAll("[data-key]").forEach((btn) => {
+      btn.addEventListener("click", () => handlePinKey(btn.dataset.key, note));
+    });
+  }
+
+  function handlePinKey(key, note) {
+    const errEl = document.getElementById("pin-error");
+    if (key === "C") {
+      SFX.pinKey();
+      pinBuffer = "";
+      renderPhone();
+      return;
+    }
+    if (key === "⌫") {
+      SFX.pinKey();
+      pinBuffer = pinBuffer.slice(0, -1);
+      renderPhone();
+      return;
+    }
+    if (pinBuffer.length >= 4) return;
+    SFX.pinKey();
+    pinBuffer += key;
+
+    const dots = document.querySelectorAll("#pin-dots .pin-dot");
+    dots.forEach((d, idx) => {
+      d.textContent = pinBuffer[idx] || "•";
+    });
+
+    if (pinBuffer.length === 4) {
+      if (pinBuffer === note.pin) {
+        if (!state.unlockedNotes.includes(note.id)) {
+          state.unlockedNotes.push(note.id);
+        }
+        SFX.pinUnlock();
+        collectEvidence(note.evidenceId, true);
+        pinBuffer = "";
+        saveState();
+        showToast("СЕЙФ РОЗБЛОКОВАНО", "Зашифровану нотатку додано в Блокнот!");
+        renderPhone();
+      } else {
+        SFX.pinError();
+        const dotsWrap = document.getElementById("pin-dots");
+        dotsWrap.classList.add("shake");
+        if (errEl) errEl.textContent = "Неправильний PIN-код. Перевір підказку в документах!";
+        setTimeout(() => {
+          pinBuffer = "";
+          renderPhone();
+        }, 550);
+      }
+    }
+  }
+
+  function goPhoneHome() {
+    stopVoicePlayback();
+    state.phoneView = "home";
+    state.phoneSubId = null;
+    pinBuffer = "";
+    saveState();
+    renderPhone();
+  }
+
+  function renderPhoneGuideProgress() {
+    const box = document.getElementById("phone-progress-box");
+    const items = [
+      { label: "Листування та голосові з чатів", ok: hasEvidence("ev_chat_marko") && hasEvidence("ev_chat_olena_sms") && hasEvidence("ev_chat_daryna") },
+      { label: "Знімки й креслення з Галереї", ok: hasEvidence("ev_gallery_clues") },
+      { label: "Лог Wi-Fi та колонки («Розумний дім»)", ok: hasEvidence("ev_smart_speaker") },
+      { label: "Сейф нотаток #1 («Східний — Особисте»)", ok: hasEvidence("ev_vault_1910") },
+      { label: "Сейф нотаток #2 («Телеметрія_Оригінал»)", ok: hasEvidence("ev_vault_4827") }
+    ];
+    box.innerHTML = items
+      .map(
+        (it) => `<div class="progress-item ${it.ok ? "ok" : ""}"><span>${escapeHtml(it.label)}</span><strong>${it.ok ? "✓ Готово" : "Не завершено"}</strong></div>`
+      )
+      .join("");
+  }
+
+  // ==========================================================================
+  // ВКЛАДКА 3: КАМЕРИ Й КЛІК-ЕКСПЕРТИЗА ПРЯМО ПО ФОТО
+  // ==========================================================================
+  function renderSurveillance() {
+    document.getElementById("weather-banner").innerHTML = `🌧️ <strong>Зведення об’єкта:</strong> ${escapeHtml(DATA.surveillance.weather)}`;
+
+    const compareBtn = document.getElementById("toggle-compare-btn");
+    compareBtn.textContent = state.compareMode ? "◀ Повернутись до огляду й експертизи" : "⚖️ Порівняти 2 кадри поруч";
+
+    document.getElementById("cctv-single-view").classList.toggle("hidden", state.compareMode);
+    document.getElementById("cctv-compare-view").classList.toggle("hidden", !state.compareMode);
+
+    if (!state.compareMode) {
+      renderCctvSingle();
+    } else {
+      renderCctvCompare();
+    }
+
+    const tbody = document.querySelector("#parking-table tbody");
+    tbody.innerHTML = DATA.surveillance.parkingLog
+      .map(
+        (r) => `
+        <tr class="${r.alert ? "alert-row" : ""}">
+          <td><code>${escapeHtml(r.time)}</code></td>
+          <td><strong>${escapeHtml(r.dir)}</strong></td>
+          <td>${escapeHtml(r.vehicle)}</td>
+          <td>${escapeHtml(r.pass)}</td>
+        </tr>
+      `
+      )
+      .join("");
+
+    const parkBtn = document.getElementById("log-parking-btn");
+    const parkLogged = hasEvidence("ev_parking_log");
+    parkBtn.classList.toggle("logged", parkLogged);
+    parkBtn.textContent = parkLogged ? "✓ У Блокноті" : "📌 Зафіксувати в докази";
+
+    const extraEl = document.getElementById("extra-case-files");
+    const hasAlibi = hasEvidence("ev_olena_alibi");
+    const hasDvr = hasEvidence("ev_dvr_log");
+
+    extraEl.innerHTML = `
+      <div class="extra-file-card unlocked">
+        <strong>📄 Поліцейський рапорт № 404/11</strong>
+        <p>${escapeHtml(DATA.evidence.ev_police_report.detail)}</p>
+      </div>
+      <div class="extra-file-card ${hasAlibi ? "unlocked" : ""}">
+        <strong>${hasAlibi ? "⛽ Квитанція АЗС OKKO — Алібі Олени (00:28)" : "🔒 Додаткова перевірка алібі (ще не отримано)"}</strong>
+        <p>${hasAlibi ? escapeHtml(DATA.evidence.ev_olena_alibi.detail) : "Відкриється під час допиту, коли пред’явиш переконливі докази щодо подій 00:42 / 01:22."}</p>
+      </div>
+      <div class="extra-file-card ${hasDvr ? "unlocked" : ""}">
+        <strong>${hasDvr ? "💻 Технічний лог відеореєстратора ЖК (SSH 22:09)" : "🔒 Технічний лог серверів камер ЖК (ще не отримано)"}</strong>
+        <p>${hasDvr ? escapeHtml(DATA.evidence.ev_dvr_log.detail) : "Відкриється під час допиту, коли притиснеш фактами людину, пов’язану з безпекою забудовника."}</p>
+      </div>
+    `;
+  }
+
+  function renderCctvSingle() {
+    const thumbs = document.getElementById("cctv-thumbs");
+    thumbs.innerHTML = DATA.surveillance.cctvFrames
+      .map((f) => {
+        const solved = f.analysis && hasEvidence(f.analysis.evidenceId);
+        return `
+          <button class="cctv-thumb-btn ${state.activeCctv === f.id ? "active" : ""}" data-cam="${f.id}" type="button">
+            <img src="${f.image}" alt="Камера ${escapeHtml(f.time)}" />
+            <div class="cctv-thumb-meta">
+              <span>${escapeHtml(f.time)}</span>
+              <span>${f.analysis ? (solved ? "✅" : "🎯") : "•"}</span>
+            </div>
+          </button>
+        `;
+      })
+      .join("");
+
+    thumbs.querySelectorAll("[data-cam]").forEach((b) => {
+      b.addEventListener("click", () => {
+        SFX.pinKey();
+        state.activeCctv = b.dataset.cam;
+        saveState();
+        renderCctvSingle();
+      });
+    });
+
+    const frame = DATA.surveillance.cctvFrames.find((f) => f.id === state.activeCctv) || DATA.surveillance.cctvFrames[0];
+    const viewer = document.getElementById("cctv-viewer");
+    const hasAnalysis = Boolean(frame.analysis);
+    const isSolved = hasAnalysis && hasEvidence(frame.analysis.evidenceId);
+    const armed = hasAnalysis && !isSolved;
+
+    const markersHtml = isSolved
+      ? frame.analysis.markers
+          .map(
+            (m) => `
+          <div class="forensic-marker" style="left:${m.x}%; top:${m.y}%;">
+            <div class="forensic-ring"></div>
+            <div class="forensic-tag">${escapeHtml(m.label)}</div>
+          </div>
+        `
+          )
+          .join("")
+      : "";
+
+    let bottomHtml = "";
+    if (hasAnalysis) {
+      if (isSolved) {
+        bottomHtml = `
+          <div class="forensic-confirmed">
+            <strong>✓ ЕКСПЕРТИЗА ПІДТВЕРДЖЕНА:</strong> ${escapeHtml(frame.analysis.foundText)}
+          </div>
+        `;
+      } else {
+        bottomHtml = `
+          <div class="forensic-box">
+            <h4>🎯 Режим криміналіста — знайди доказ на кадрі!</h4>
+            <p>${escapeHtml(frame.analysis.instruction)}</p>
+            <div id="forensic-feedback" class="forensic-feedback"></div>
+          </div>
+        `;
+      }
+    }
+
+    viewer.innerHTML = `
+      <div class="cctv-screen ${armed ? "forensic-armed" : ""}" id="cctv-interactive-screen">
+        <img src="${frame.image}" alt="${escapeHtml(frame.caption)}" id="cctv-main-img" />
+        <div class="cctv-hud-top">
+          <span><span class="rec-dot">● REC</span> ${escapeHtml(frame.camera)}</span>
+          <span>${escapeHtml(frame.time)}</span>
+        </div>
+        ${markersHtml}
+        <button class="cctv-zoom-btn" id="cctv-open-zoom" type="button">🔍 На весь екран</button>
+      </div>
+      <p class="cctv-caption">${escapeHtml(frame.caption)}</p>
+      ${bottomHtml}
+    `;
+
+    viewer.querySelector("#cctv-open-zoom").addEventListener("click", (e) => {
+      e.stopPropagation();
+      openLightboxImage(frame.image, `${frame.camera} · ${frame.time}`);
+    });
+
+    if (armed) {
+      const screenEl = viewer.querySelector("#cctv-interactive-screen");
+      screenEl.addEventListener("click", (e) => {
+        const rect = screenEl.getBoundingClientRect();
+        const xPct = ((e.clientX - rect.left) / rect.width) * 100;
+        const yPct = ((e.clientY - rect.top) / rect.height) * 100;
+        const hit = frame.analysis.hitBoxes.some(
+          (b) => xPct >= b.x1 && xPct <= b.x2 && yPct >= b.y1 && yPct <= b.y2
+        );
+
+        if (hit) {
+          SFX.forensicHit();
+          collectEvidence(frame.analysis.evidenceId, true);
+          showToast("АНОМАЛІЮ ВИЯВЛЕНО!", DATA.evidence[frame.analysis.evidenceId].title);
+          renderSurveillance();
+        } else {
+          SFX.forensicMiss();
+          const miss = document.createElement("div");
+          miss.className = "forensic-miss-dot";
+          miss.style.left = `${xPct}%`;
+          miss.style.top = `${yPct}%`;
+          screenEl.appendChild(miss);
+          setTimeout(() => miss.remove(), 920);
+          const fb = document.getElementById("forensic-feedback");
+          if (fb) fb.textContent = `✕ ${frame.analysis.missHint}`;
+        }
+      });
+    }
+  }
+
+  function renderCctvCompare() {
+    const leftSel = document.getElementById("compare-left-select");
+    const rightSel = document.getElementById("compare-right-select");
+    const opts = DATA.surveillance.cctvFrames
+      .map((f) => `<option value="${f.id}">${escapeHtml(f.time)}</option>`)
+      .join("");
+    leftSel.innerHTML = opts;
+    rightSel.innerHTML = opts;
+    leftSel.value = state.compareLeft;
+    rightSel.value = state.compareRight;
+
+    const f1 = DATA.surveillance.cctvFrames.find((f) => f.id === state.compareLeft);
+    const f2 = DATA.surveillance.cctvFrames.find((f) => f.id === state.compareRight);
+
+    document.getElementById("compare-grid").innerHTML = [f1, f2]
+      .map(
+        (f, i) => `
+        <div>
+          <div class="cctv-screen">
+            <img src="${f.image}" alt="${escapeHtml(f.time)}" />
+            <div class="cctv-hud-top">
+              <span><span class="rec-dot">●</span> ${escapeHtml(f.camera)}</span>
+              <span>${escapeHtml(f.time)}</span>
+            </div>
+            <button class="cctv-zoom-btn" data-cmp-zoom="${i}" type="button">🔍 Зум</button>
+          </div>
+          <p class="cctv-caption" style="font-size:0.84rem;">${escapeHtml(f.caption)}</p>
+        </div>
+      `
+      )
+      .join("");
+
+    document.querySelectorAll("[data-cmp-zoom]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const f = btn.dataset.cmpZoom === "0" ? f1 : f2;
+        openLightboxImage(f.image, `${f.camera} · ${f.time}`);
+      });
+    });
+  }
+
+  // ==========================================================================
+  // ВКЛАДКА 4: ДОПИТИ + ШКАЛА ТИСКУ + ПЕРЕХРЕСНІ ПИТАННЯ + TYPEWRITER
+  // ==========================================================================
+  function cancelTypewriter() {
+    if (typewriterTimer) {
+      clearInterval(typewriterTimer);
+      typewriterTimer = null;
+    }
+    if (typewriterFinishFn) {
+      typewriterFinishFn();
+      typewriterFinishFn = null;
+    }
+  }
+
+  function renderInterrogations(animateLast = false) {
+    if (!animateLast) cancelTypewriter();
+
+    const selector = document.getElementById("suspect-selector");
+    selector.innerHTML = Object.values(DATA.suspects)
+      .map((s) => {
+        const broken = s.confrontations.filter((c) => state.brokenConfrontations[c.id]).length;
+        const newQs = getNewQuestionCountForSuspect(s);
+        return `
+          <button class="suspect-tab ${state.activeSuspect === s.id ? "active" : ""}" data-suspect="${s.id}" type="button">
+            ${newQs > 0 ? `<span class="suspect-new-dot">NEW ${newQs}</span>` : ""}
+            <img src="${s.portrait}" alt="${escapeHtml(s.name)}" />
+            <div>
+              <div class="suspect-tab-name">${escapeHtml(s.name)}</div>
+              <div class="suspect-tab-meta">${escapeHtml(s.height)} · ${s.age} р.</div>
+              <span class="suspect-breaks-pill">Викрито: ${broken} / ${s.confrontations.length}</span>
+            </div>
+          </button>
+        `;
+      })
+      .join("");
+
+    selector.querySelectorAll("[data-suspect]").forEach((b) => {
+      b.addEventListener("click", () => {
+        SFX.pinKey();
+        state.activeSuspect = b.dataset.suspect;
+        saveState();
+        renderInterrogations(false);
+      });
+    });
+
+    const suspect = DATA.suspects[state.activeSuspect];
+    const brokenCount = suspect.confrontations.filter((c) => state.brokenConfrontations[c.id]).length;
+    const pressurePct = Math.round((brokenCount / suspect.confrontations.length) * 100);
+    const pressureClass = pressurePct === 0 ? "calm" : pressurePct < 100 ? "tense" : "cracked";
+    const pressureLabel =
+      pressurePct === 0 ? "Спокій (тримає оборону)" : pressurePct < 100 ? "Напруга (захист тріщить)" : "Зламано (правду викрито)";
+
+    const dossier = document.getElementById("suspect-dossier");
+    dossier.innerHTML = `
+      <div class="dossier-portrait-wrap" id="dossier-zoom-btn" title="Відкрити портрет">
+        <img src="${suspect.portrait}" alt="${escapeHtml(suspect.name)}" class="dossier-portrait" />
+      </div>
+      <div class="dossier-body">
+        <h3>${escapeHtml(suspect.name)}</h3>
+        <div class="dossier-role">${escapeHtml(suspect.role)}</div>
+        <div class="dossier-stats">
+          <span class="stat-chip">Вік: ${suspect.age}</span>
+          <span class="stat-chip">Зріст: ${escapeHtml(suspect.height)}</span>
+        </div>
+        <p class="dossier-bio">${escapeHtml(suspect.bio)}</p>
+        <div class="pressure-box">
+          <div class="pressure-head">
+            <span>ТИСК НА ДОПИТІ</span>
+            <strong>${pressurePct}%</strong>
+          </div>
+          <div class="pressure-track">
+            <div class="pressure-fill ${pressureClass}" style="width:${Math.max(10, pressurePct)}%;"></div>
+          </div>
+          <div style="font-size:0.74rem; color:var(--text-muted); margin-top:5px;">${pressureLabel}</div>
+        </div>
+      </div>
+    `;
+
+    dossier.querySelector("#dossier-zoom-btn").addEventListener("click", () => {
+      openLightboxImage(suspect.portrait, `${suspect.name} · ${suspect.role}`);
+    });
+
+    // Журнал діалогу
+    const logEl = document.getElementById("dialogue-log");
+    const history = state.dialogueHistory[suspect.id] || [];
+    logEl.innerHTML = history
+      .map((entry, idx) => {
+        const isLastAnimated = animateLast && idx === history.length - 1;
+        return `
+          <div class="log-entry ${entry.kind}">
+            <span class="log-speaker">${escapeHtml(entry.speaker)}</span>
+            <div ${isLastAnimated ? 'id="typewriter-target"' : ""}>${isLastAnimated ? "" : escapeHtml(entry.text)}</div>
+          </div>
+        `;
+      })
+      .join("");
+    logEl.scrollTop = logEl.scrollHeight;
+
+    if (animateLast && history.length > 0) {
+      const fullText = history[history.length - 1].text;
+      const target = document.getElementById("typewriter-target");
+      if (target) {
+        let i = 0;
+        const finish = () => {
+          if (typewriterTimer) clearInterval(typewriterTimer);
+          typewriterTimer = null;
+          target.textContent = fullText;
+          logEl.scrollTop = logEl.scrollHeight;
+        };
+        typewriterFinishFn = finish;
+        typewriterTimer = setInterval(() => {
+          i += 3;
+          if (i >= fullText.length) {
+            finish();
+            typewriterFinishFn = null;
+          } else {
+            target.textContent = fullText.slice(0, i);
+            logEl.scrollTop = logEl.scrollHeight;
+          }
+        }, 16);
+      }
+    }
+
+    // Доступні запитання (з бейджем NEW для перехресних)
+    const qList = document.getElementById("questions-list");
+    const visibleQs = suspect.questions.filter(isQuestionUnlocked);
+    qList.innerHTML = visibleQs
+      .map((q) => {
+        const asked = Boolean(state.askedQuestions[q.id]);
+        const isNew = isCrossQuestion(q) && !asked;
+        return `
+          <button class="question-btn ${asked ? "asked" : ""} ${isNew ? "is-new" : ""}" data-qid="${q.id}" type="button">
+            <span>${escapeHtml(q.text)}${isNew ? '<span class="new-tag">NEW</span>' : ""}</span>
+            <span class="muted">${asked ? "✓" : "→"}</span>
+          </button>
+        `;
+      })
+      .join("");
+
+    qList.querySelectorAll("[data-qid]").forEach((b) => {
+      b.addEventListener("click", () => askQuestion(suspect, b.dataset.qid));
+    });
+  }
+
+  function askQuestion(suspect, qid) {
+    const q = suspect.questions.find((item) => item.id === qid);
+    if (!q) return;
+    SFX.pinKey();
+    state.askedQuestions[qid] = true;
+    state.dialogueHistory[suspect.id].push({
+      kind: "detective",
+      speaker: "ТИ (ДЕТЕКТИВ)",
+      text: q.text
+    });
+    state.dialogueHistory[suspect.id].push({
+      kind: "suspect",
+      speaker: suspect.name,
+      text: q.answer
+    });
+    saveState();
+    updateCounters();
+    renderInterrogations(true);
+  }
+
+  function openPresentModal() {
+    const modal = document.getElementById("present-modal");
+    const list = document.getElementById("present-evidence-list");
+    const suspect = DATA.suspects[state.activeSuspect];
+    document.getElementById("present-modal-title").textContent = `Пред’явити доказ: ${suspect.name}`;
+
+    list.innerHTML = state.collectedEvidence
+      .map((id) => {
+        const ev = DATA.evidence[id];
+        return `
+          <button class="present-item" data-ev="${ev.id}" type="button">
+            <strong>${ev.icon} ${escapeHtml(ev.short)}</strong>
+            <small>${escapeHtml(ev.summary)}</small>
+          </button>
+        `;
+      })
+      .join("");
+
+    list.querySelectorAll("[data-ev]").forEach((b) => {
+      b.addEventListener("click", () => {
+        modal.classList.add("hidden");
+        presentEvidenceToSuspect(suspect, b.dataset.ev);
+      });
+    });
+
+    modal.classList.remove("hidden");
+  }
+
+  function presentEvidenceToSuspect(suspect, evidenceId) {
+    const ev = DATA.evidence[evidenceId];
+    const match = suspect.confrontations.find((c) => c.evidenceIds.includes(evidenceId));
+
+    state.dialogueHistory[suspect.id].push({
+      kind: "detective",
+      speaker: `ТИ · ПРЕД’ЯВЛЯЄШ ДОКАЗ: ${ev.short.toUpperCase()}`,
+      text: `Подивися на це: ${ev.title}. Як ти це поясниш?`
+    });
+
+    if (match) {
+      const alreadyBroken = Boolean(state.brokenConfrontations[match.id]);
+      state.brokenConfrontations[match.id] = true;
+      SFX.contradictionBoom();
+      state.dialogueHistory[suspect.id].push({
+        kind: "breakthrough",
+        speaker: `💥 ВИКРИТТЯ: ${match.title.toUpperCase()} · ${suspect.name}`,
+        text: match.reaction
+      });
+      if (match.unlocksEvidence) {
+        collectEvidence(match.unlocksEvidence, true);
+        showToast("ОТРИМАНО НОВИЙ ФАЙЛ", DATA.evidence[match.unlocksEvidence].title);
+      }
+      if (!alreadyBroken) {
+        showToast("СУПЕРЕЧНІСТЬ ВИКРИТО!", `${suspect.name}: ${match.title}`);
+      }
+    } else {
+      SFX.forensicMiss();
+      const deflections = {
+        marko: "«І навіщо ти мені це показуєш? Я не бачу, яке відношення це має до мене.»",
+        olena: "«Цікаво, але це ніяк не стосується моєї роботи чи тієї ночі. Шукай далі.»",
+        roman: "«Гарний папірець, але не на ту адресу. Якщо маєш щось конкретне проти мене — клади на стіл.»",
+        daryna: "«Я навіть не знаю, що сказати… Це точно не стосується мене. Може, покажеш це іншим?»"
+      };
+      state.dialogueHistory[suspect.id].push({
+        kind: "miss",
+        speaker: suspect.name,
+        text: deflections[suspect.id] || "«Я не розумію, до чого це.»"
+      });
+    }
+
+    saveState();
+    updateCounters();
+    renderInterrogations(true);
+  }
+
+  // ==========================================================================
+  // ВКЛАДКА 5: БЛОКНОТ + ДОШКА З ЧЕРВОНИМИ НИТКАМИ + ВЕРДИКТ + ШЕРИНГ
+  // ==========================================================================
+  function renderNotebook() {
+    // 1. Докази
+    const cats = [
+      { id: "all", label: `Усі (${state.collectedEvidence.length})` },
+      { id: "apartment", label: "🏠 Квартира" },
+      { id: "phone", label: "📱 Телефон" },
+      { id: "surveillance", label: "📹 Камери" },
+      { id: "interrogation", label: "🗣️ Допити" }
+    ];
+    const filtersEl = document.getElementById("evidence-filters");
+    filtersEl.innerHTML = cats
+      .map(
+        (c) => `<button class="filter-chip ${state.evidenceFilter === c.id ? "active" : ""}" data-f="${c.id}" type="button">${escapeHtml(c.label)}</button>`
+      )
+      .join("");
+    filtersEl.querySelectorAll("[data-f]").forEach((b) => {
+      b.addEventListener("click", () => {
+        state.evidenceFilter = b.dataset.f;
+        renderNotebook();
+      });
+    });
+
+    const filtered = state.collectedEvidence
+      .map((id) => DATA.evidence[id])
+      .filter((ev) => state.evidenceFilter === "all" || ev.category === state.evidenceFilter);
+
+    document.getElementById("evidence-grid").innerHTML = filtered
+      .map(
+        (ev) => `
+        <article class="evidence-card">
+          <div class="evidence-card-top">
+            <span class="evidence-cat">${escapeHtml(ev.categoryLabel)}</span>
+            <span>${ev.icon}</span>
+          </div>
+          <h4>${escapeHtml(ev.title)}</h4>
+          <p>${escapeHtml(ev.detail)}</p>
+        </article>
+      `
+      )
+      .join("");
+
+    // 2. Дошка з червоними нитками
+    if (state.activeSubtab === "board") {
+      renderDetectiveBoard();
+    }
+
+    // 3. Хронологія
+    const tlEl = document.getElementById("timeline-list");
+    tlEl.innerHTML = DATA.timeline
+      .map((item) => {
+        const unlocked =
+          item.requires.some((id) => hasEvidence(id)) ||
+          (item.requiresBreak && state.brokenConfrontations[item.requiresBreak]);
+        return `
+          <div class="timeline-node ${unlocked ? (item.alert ? "alert" : "") : "locked"}">
+            <div class="timeline-time">${escapeHtml(item.time)}</div>
+            <div>${unlocked ? escapeHtml(item.text) : "??? — Подія ще не підтверджена доказами"}</div>
+          </div>
+        `;
+      })
+      .join("");
+
+    // 4. Власні нотатки
+    const notesArea = document.getElementById("player-notes");
+    if (notesArea.value !== state.playerNotes) {
+      notesArea.value = state.playerNotes;
+    }
+
+    // 5. Форма вердикту
+    renderVerdictForm();
+  }
+
+  function renderDetectiveBoard() {
+    const statusEl = document.getElementById("board-status-bar");
+    const gridEl = document.getElementById("board-grid");
+    const foundLinks = state.boardLinksFound;
+
+    const selEv = selectedBoardNode ? DATA.evidence[selectedBoardNode] : null;
+    statusEl.innerHTML = `
+      <div>
+        ${
+          selEv
+            ? `🧵 Обрано: <strong>${selEv.icon} ${escapeHtml(selEv.short)}</strong> — тепер натисни на другий доказ, який утворює з ним пару або суперечність!`
+            : `🧵 Натискай на дві пов’язані картки доказів, щоб натягнути між ними <strong>червону нитку</strong> й підтвердити дедукцію.`
+        }
+      </div>
+      <div><strong style="color:var(--amber);">Зв’язків: ${foundLinks.length} / ${DATA.board.links.length}</strong></div>
+    `;
+
+    const linkedNodeIds = new Set();
+    DATA.board.links.forEach((lk) => {
+      if (foundLinks.includes(lk.id)) {
+        lk.pair.forEach((id) => linkedNodeIds.add(id));
+      }
+    });
+
+    gridEl.innerHTML = DATA.board.nodes
+      .map((node) => {
+        const unlocked = hasEvidence(node.id);
+        const ev = DATA.evidence[node.id];
+        const isSel = selectedBoardNode === node.id;
+        const isLinked = linkedNodeIds.has(node.id);
+
+        if (!unlocked) {
+          return `
+            <div class="board-card locked" data-node="${node.id}">
+              <span class="board-pin"></span>
+              <div class="board-card-ico">🔒</div>
+              <div class="board-card-title">Невідомий доказ</div>
+              <div class="board-card-sub">Шукай у розділі: ${escapeHtml(node.hintWhere)}</div>
+            </div>
+          `;
+        }
+        return `
+          <button class="board-card ${isSel ? "selected" : ""} ${isLinked ? "linked" : ""}" data-node="${node.id}" type="button">
+            <span class="board-pin" data-pin="${node.id}"></span>
+            <div class="board-card-ico">${ev.icon}</div>
+            <div class="board-card-title">${escapeHtml(ev.short)}</div>
+            <div class="board-card-sub">${escapeHtml(ev.categoryLabel)}</div>
+          </button>
+        `;
+      })
+      .join("");
+
+    gridEl.querySelectorAll("button.board-card").forEach((card) => {
+      card.addEventListener("click", () => handleBoardCardClick(card.dataset.node));
+    });
+
+    // Відображаємо знайдені дедукції
+    const dedEl = document.getElementById("board-deductions");
+    const activeLinks = DATA.board.links.filter((lk) => foundLinks.includes(lk.id));
+    dedEl.innerHTML = activeLinks.length
+      ? activeLinks
+          .map(
+            (lk) => `
+          <div class="deduction-card">
+            <strong>🧵 ${escapeHtml(lk.title)}</strong>
+            <p>${escapeHtml(lk.conclusion)}</p>
+          </div>
+        `
+          )
+          .join("")
+      : `<div class="muted" style="font-size:0.86rem;">Поки не протягнуто жодної червоної нитки. Збери докази й з’єднай першу пару фактів!</div>`;
+
+    requestAnimationFrame(drawBoardStrings);
+  }
+
+  function handleBoardCardClick(nodeId) {
+    if (!selectedBoardNode) {
+      SFX.pinKey();
+      selectedBoardNode = nodeId;
+      renderDetectiveBoard();
+      return;
+    }
+    if (selectedBoardNode === nodeId) {
+      selectedBoardNode = null;
+      renderDetectiveBoard();
+      return;
+    }
+
+    const a = selectedBoardNode;
+    const b = nodeId;
+    const match = DATA.board.links.find(
+      (lk) => (lk.pair[0] === a && lk.pair[1] === b) || (lk.pair[0] === b && lk.pair[1] === a)
+    );
+
+    selectedBoardNode = null;
+    if (match) {
+      if (!state.boardLinksFound.includes(match.id)) {
+        state.boardLinksFound.push(match.id);
+        saveState();
+        updateCounters();
+        SFX.threadConnect();
+        showToast("ЗВ’ЯЗОК ПІДТВЕРДЖЕНО!", `🧵 ${match.title}`);
+      } else {
+        showToast("ДОШКА ЗВ’ЯЗКІВ", "Ця червона нитка вже натягнута!");
+      }
+    } else {
+      SFX.forensicMiss();
+      showToast("НЕМАЄ ПРЯМОГО ЗВ’ЯЗКУ", "Ці два докази напряму не утворюють пару — спробуй інше поєднання.");
+    }
+    renderDetectiveBoard();
+  }
+
+  function drawBoardStrings() {
+    const wrap = document.getElementById("corkboard-wrap");
+    const svg = document.getElementById("board-svg");
+    if (!wrap || !svg || wrap.offsetParent === null) return;
+
+    const wrapRect = wrap.getBoundingClientRect();
+    svg.setAttribute("viewBox", `0 0 ${wrapRect.width} ${wrapRect.height}`);
+    svg.innerHTML = "";
+
+    DATA.board.links.forEach((lk) => {
+      if (!state.boardLinksFound.includes(lk.id)) return;
+      const pinA = wrap.querySelector(`[data-pin="${lk.pair[0]}"]`);
+      const pinB = wrap.querySelector(`[data-pin="${lk.pair[1]}"]`);
+      if (!pinA || !pinB) return;
+
+      const rA = pinA.getBoundingClientRect();
+      const rB = pinB.getBoundingClientRect();
+      const x1 = rA.left + rA.width / 2 - wrapRect.left;
+      const y1 = rA.top + rA.height / 2 - wrapRect.top;
+      const x2 = rB.left + rB.width / 2 - wrapRect.left;
+      const y2 = rB.top + rB.height / 2 - wrapRect.top;
+
+      // Природне провисання червоної нитки
+      const cx = (x1 + x2) / 2;
+      const cy = (y1 + y2) / 2 + 26;
+
+      const shadow = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      shadow.setAttribute("d", `M ${x1} ${y1 + 3} Q ${cx} ${cy + 5} ${x2} ${y2 + 3}`);
+      shadow.setAttribute("stroke", "rgba(0,0,0,0.55)");
+      shadow.setAttribute("stroke-width", "4");
+      shadow.setAttribute("fill", "none");
+      svg.appendChild(shadow);
+
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`);
+      path.setAttribute("stroke", "#e04848");
+      path.setAttribute("stroke-width", "2.6");
+      path.setAttribute("stroke-linecap", "round");
+      path.setAttribute("fill", "none");
+      svg.appendChild(path);
+    });
+  }
+
+  function renderVerdictForm() {
+    const wrap = document.getElementById("verdict-form-wrap");
+    const count = state.collectedEvidence.length;
+    const warn =
+      count < 12
+        ? `<div class="verdict-warn">⚠️ У тебе поки зібрано <strong>${count} із 20</strong> доказів. Ти можеш висунути звинувачення вже зараз, але ризикуєш пропустити вирішальний поворот!</div>`
+        : `<div class="verdict-warn" style="background:var(--green-soft); border-color:rgba(62,207,142,0.4); color:#b8f5d8;">✓ Зібрано <strong>${count} із 20</strong> доказів · Червоних ниток: <strong>${state.boardLinksFound.length} / 5</strong>. Ти готова скласти повну картину ночі 14 листопада!</div>`;
+
+    wrap.innerHTML = `
+      <span class="eyebrow">ФІНАЛЬНЕ ВИКРИТТЯ · ПОТРІБНІ ТОЧНІ ВИСНОВКИ</span>
+      <h3 style="font-family:var(--font-serif); font-size:1.5rem; margin-bottom:14px;">Подай остаточний звіт слідчому</h3>
+      ${warn}
+      ${DATA.verdict.questions
+        .map(
+          (q) => `
+          <div class="verdict-q">
+            <div class="verdict-q-label">${escapeHtml(q.label)}</div>
+            <div class="verdict-options">
+              ${q.options
+                .map((opt) => {
+                  const checked = state.verdictDraft[q.id] === opt.value;
+                  return `
+                    <label class="verdict-radio ${checked ? "selected" : ""}">
+                      <input type="radio" name="vq_${q.id}" value="${opt.value}" ${checked ? "checked" : ""} />
+                      <span>${escapeHtml(opt.label)}</span>
+                    </label>
+                  `;
+                })
+                .join("")}
+            </div>
+          </div>
+        `
+        )
+        .join("")}
+      <button id="submit-verdict-btn" class="btn btn-primary btn-lg" type="button">
+        ⚖️ Оголосити вердикт
+      </button>
+    `;
+
+    wrap.querySelectorAll('input[type="radio"]').forEach((inp) => {
+      inp.addEventListener("change", () => {
+        SFX.pinKey();
+        const qid = inp.name.replace("vq_", "");
+        state.verdictDraft[qid] = inp.value;
+        saveState();
+        renderVerdictForm();
+      });
+    });
+
+    wrap.querySelector("#submit-verdict-btn").addEventListener("click", evaluateVerdict);
+  }
+
+  function evaluateVerdict() {
+    const ans = state.verdictDraft;
+    const qs = DATA.verdict.questions;
+    const missing = qs.filter((q) => !ans[q.id]);
+    if (missing.length > 0) {
+      SFX.pinError();
+      showToast("НЕПОВНИЙ ЗВІТ", "Обери відповідь на всі 4 запитання вердикту.");
+      return;
+    }
+
+    const c = DATA.verdict.correct;
+    const checks = [
+      ans.culprit === c.culprit,
+      ans.impostor === c.impostor,
+      ans.motive === c.motive,
+      ans.method === c.method
+    ];
+    const score = checks.filter(Boolean).length;
+
+    let endingKey = "wrong_villain";
+    let rankLabel = "Ранг C";
+    if (ans.culprit === "nobody") {
+      endingKey = "police_version";
+      rankLabel = "Закрита справа";
+    } else if (ans.culprit === "daryna") {
+      endingKey = "red_coat_trap";
+      rankLabel = "Пастка";
+    } else if (score === 4) {
+      endingKey = "true_ending";
+      rankLabel = state.hintsUsed === 0 ? "Ранг S+ (Без підказок!)" : "Ранг S";
+      state.solvedTrueEnding = true;
+      SFX.verdictSuccess();
+      saveState();
+    } else if (ans.culprit === c.culprit) {
+      endingKey = "partial_truth";
+      rankLabel = "Ранг B";
+    }
+
+    if (endingKey !== "true_ending") SFX.contradictionBoom();
+
+    const ending = DATA.endings[endingKey];
+    const squares = checks.map((ok) => (ok ? "🟩" : "🟥")).join("");
+    const shareText = [
+      `🕵️‍♀️ Справа «Квартира № 404»`,
+      `🏆 Результат: ${rankLabel} (${score}/4) ${squares}`,
+      `⏱️ Час: ${formatTime(state.elapsedSeconds)} · 💡 Підказок: ${state.hintsUsed}`,
+      `🔎 Докази: ${state.collectedEvidence.length}/20 · 🧵 Нитки: ${state.boardLinksFound.length}/5 · ⚡ Викриття: ${Object.keys(state.brokenConfrontations).length}/9`,
+      `Без спойлерів — спробуй розкрити справу теж!`
+    ].join("\n");
+
+    const modal = document.getElementById("ending-modal");
+    const content = document.getElementById("ending-content");
+
+    content.innerHTML = `
+      <span class="ending-badge ${ending.tone}">${escapeHtml(ending.badge)}</span>
+      <h2 id="ending-title" class="ending-title">${escapeHtml(ending.title)}</h2>
+      <p class="ending-lead">${escapeHtml(ending.lead)}</p>
+      <div class="ending-story">
+        ${ending.story.map((p) => `<p>${escapeHtml(p)}</p>`).join("")}
+      </div>
+      <div class="ending-score">
+        <div>Точність: <strong>${score} / 4</strong></div>
+        <div>Час: <strong>${formatTime(state.elapsedSeconds)}</strong></div>
+        <div>Підказок: <strong>${state.hintsUsed}</strong></div>
+        <div>Докази: <strong>${state.collectedEvidence.length} / 20</strong></div>
+        <div>Нитки: <strong>${state.boardLinksFound.length} / 5</strong></div>
+        <div>Викриття: <strong>${Object.keys(state.brokenConfrontations).length} / 9</strong></div>
+      </div>
+      <div class="share-card-box">
+        <div class="eyebrow" style="margin-bottom:6px;">КАРТКА РЕЗУЛЬТАТУ (БЕЗ СПОЙЛЕРІВ)</div>
+        <pre class="share-card-pre">${escapeHtml(shareText)}</pre>
+        <button id="copy-share-btn" class="btn btn-amber btn-sm" type="button">📋 Скопіювати результат без спойлерів</button>
+      </div>
+      <div class="ending-actions">
+        ${
+          endingKey !== "true_ending"
+            ? `<button id="ending-back-btn" class="btn btn-primary" type="button">🔎 Повернутися до розслідування</button>`
+            : `<button id="ending-close-btn" class="btn btn-primary" type="button">✓ Закрити й оглянути матеріали</button>`
+        }
+        <button id="ending-restart-btn" class="btn btn-secondary" type="button">↺ Пройти справу спочатку</button>
+      </div>
+    `;
+
+    modal.classList.remove("hidden");
+
+    document.getElementById("copy-share-btn").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(shareText);
+        showToast("СКОПІЙОВАНО!", "Можеш сміливо скинути результат — спойлерів усередині немає.");
+      } catch {
+        showToast("РЕЗУЛЬТАТ", "Виділи текст картки вище, щоб скопіювати.");
+      }
+    });
+
+    const backBtn = document.getElementById("ending-back-btn");
+    if (backBtn) backBtn.addEventListener("click", () => modal.classList.add("hidden"));
+    const closeBtn = document.getElementById("ending-close-btn");
+    if (closeBtn) closeBtn.addEventListener("click", () => modal.classList.add("hidden"));
+    document.getElementById("ending-restart-btn").addEventListener("click", () => {
+      modal.classList.add("hidden");
+      resetGame();
+    });
+  }
+
+  // ==========================================================================
+  // РОЗУМНА БЕЗСПОЙЛЕРНА ПІДКАЗКА
+  // ==========================================================================
+  function getDynamicHint() {
+    if (state.inspectedZones.length < DATA.apartmentHotspots.length) {
+      return {
+        title: "Оглянь квартиру № 404 до кінця",
+        text: `Ти оглянула ${state.inspectedZones.length} із ${DATA.apartmentHotspots.length} зон у квартирі. Зазирни на кожну підсвічену точку — особливо біля дивана, столу й передпокою.`
+      };
+    }
+    if (!hasEvidence("ev_chat_marko") || !hasEvidence("ev_chat_olena_sms") || !hasEvidence("ev_chat_daryna")) {
+      return {
+        title: "Уважно перечитай чати й прослухай голосові",
+        text: "Відкрий вкладку «Телефон → Чати» і зафіксуй ключові факти в переписках. Зверни увагу на дрібні деталі: адреси, перепустки та стиль звертання Соломії."
+      };
+    }
+    if (!hasEvidence("ev_gallery_clues") || !hasEvidence("ev_smart_speaker")) {
+      return {
+        title: "Загляни в Галерею та «Розумний дім»",
+        text: "У резервному телефоні є не лише чати: у Галереї зберігаються важливі документи й креслення, а в «Розумному домі» — точний час роботи Wi-Fi і колонки."
+      };
+    }
+    if (!hasEvidence("ev_vault_1910")) {
+      return {
+        title: "Розшифруй першу нотатку в Сейфі телефона",
+        text: "У «Сейфі нотаток» є заблокований файл про ЖК «Східний». Підказка просить день і місяць трагедії (4 цифри ДДММ) — шукай дату на газетній вирізці на столі у квартирі."
+      };
+    }
+    if (!hasEvidence("ev_vault_4827")) {
+      return {
+        title: "Розшифруй другу нотатку в Сейфі телефона",
+        text: "Для файлу «Телеметрія_Оригінал» потрібен 4-значний номер аварійного датчика фундаменту. Відкрий «Телефон → Галерея» й збільш технічне креслення."
+      };
+    }
+    if (!hasEvidence("ev_cctv_impostor")) {
+      return {
+        title: "Проведи експертизу кадру о 00:42",
+        text: "Перейди у вкладку «Камери», вибери кадр 00:42 і клікни прямо по фігурі людини на фото, яка суперечить фактам про Соломію."
+      };
+    }
+    if (!hasEvidence("ev_cctv_fake") || !hasEvidence("ev_parking_log")) {
+      return {
+        title: "Порівняй кадри під’їзду поруч!",
+        text: "У вкладці «Камери» натисни «⚖️ Порівняти 2 кадри поруч» і постав 21:40 та 22:14 (або 22:48). Потім повернися на кадр 22:14 і клікни прямо по аномалії на зображенні (та не забудь зафіксувати шлагбаум)."
+      };
+    }
+    if (!hasEvidence("ev_olena_alibi")) {
+      return {
+        title: "Притисни Олену Савченко на допиті",
+        text: "Олена має зріст 175 см — як фігура на камері о 00:42. Пред’яви їй на допиті аналіз кадру 00:42 або нестиковку стилю прощального SMS."
+      };
+    }
+    if (!hasEvidence("ev_dvr_log")) {
+      return {
+        title: "Поговори з Романом Кривоносом із доказами в руках",
+        text: "Кривоніс заперечує, що був біля дому. Пред’яви йому записку-погрозу з-під килимка або журнал шлагбаума — колишній слідчий розкриє важливий технічний слід."
+      };
+    }
+    if (!state.brokenConfrontations["d_b2"]) {
+      return {
+        title: "Поклади на стіл Дарині знахідку із Сейфа",
+        text: "Перейди до допиту Дарини Коваль і пред’яви їй розшифровану нотатку про «План В» або аналіз кадру 00:42 — на тебе чекає несподівана розмова."
+      };
+    }
+    if (!state.brokenConfrontations["m_b3"]) {
+      return {
+        title: "Останній допит перед вердиктом",
+        text: "Збери все докупи й поклади Марку Дорошу на стіл один із найважчих доказів: підроблений кадр 22:14, лог шлагбаума, техлог DVR або розшифрований лог датчика."
+      };
+    }
+    if (state.boardLinksFound.length < DATA.board.links.length) {
+      return {
+        title: "З’єднай червоні нитки на Дошці зв’язків!",
+        text: `Усі головні докази вже зібрано! Зайди в «Дошка і Фінал → 🧵 Дошка зв’язків» (${state.boardLinksFound.length}/5) і поєднай парні факти, щоб закріпити повну картину перед вердиктом.`
+      };
+    }
+    return {
+      title: "Усі ключові докази й нитки зібрано!",
+      text: "Перевір «Хронологію ночі» й сміливо переходь у «⚖️ Фінальний вердикт»!"
+    };
+  }
+
+  function openHintModal() {
+    state.hintsUsed += 1;
+    saveState();
+    const hint = getDynamicHint();
+    document.getElementById("hint-content").innerHTML = `
+      <div class="hint-callout">
+        <strong style="display:block; margin-bottom:6px;">${escapeHtml(hint.title)}</strong>
+        ${escapeHtml(hint.text)}
+      </div>
+      <p style="font-size:0.84rem;">Підказка підлаштовується під твій прогрес і ніколи не спойлерить фінал. Використано підказок: <strong>${state.hintsUsed}</strong>.</p>
+      <button id="ok-hint-btn" class="btn btn-secondary" style="width:100%;" type="button">Зрозуміло, повертаюсь до справи</button>
+    `;
+    document.getElementById("hint-modal").classList.remove("hidden");
+    document.getElementById("ok-hint-btn").addEventListener("click", () => {
+      document.getElementById("hint-modal").classList.add("hidden");
+    });
+  }
+
+  function resetGame() {
+    stopVoicePlayback();
+    cancelTypewriter();
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem("kvartyra404_save_v1");
+    state = defaultState();
+    selectedBoardNode = null;
+    saveState();
+    updateCounters();
+    document.getElementById("case-timer").textContent = "00:00";
+    switchTab("apartment");
+    document.getElementById("prologue-overlay").classList.remove("hidden");
+    showToast("НОВА ГРА", "Справу «Квартира № 404» розпочато спочатку.");
+  }
+
+  // ==========================================================================
+  // ІНІЦІАЛІЗАЦІЯ
+  // ==========================================================================
+  function init() {
+    if (!state.started) {
+      document.getElementById("prologue-overlay").classList.remove("hidden");
+    }
+
+    const sfxBtn = document.getElementById("sfx-btn");
+    sfxBtn.textContent = state.sfxEnabled ? "🔔" : "🔕";
+    sfxBtn.classList.toggle("active-sound", state.sfxEnabled);
+    sfxBtn.setAttribute("aria-pressed", String(state.sfxEnabled));
+
+    document.getElementById("case-timer").textContent = formatTime(state.elapsedSeconds);
+    setInterval(() => {
+      const endOpen = !document.getElementById("ending-modal").classList.contains("hidden");
+      if (state.started && !endOpen && !document.hidden) {
+        state.elapsedSeconds += 1;
+        document.getElementById("case-timer").textContent = formatTime(state.elapsedSeconds);
+        if (state.elapsedSeconds % 10 === 0) saveState();
+      }
+    }, 1000);
+
+    document.getElementById("start-case-btn").addEventListener("click", () => {
+      SFX.pinUnlock();
+      state.started = true;
+      saveState();
+      document.getElementById("prologue-overlay").classList.add("hidden");
+    });
+
+    document.querySelectorAll(".nav-tab, .mobile-tab").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    });
+
+    document.querySelectorAll(".subtab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchSubtab(btn.dataset.subtab));
+    });
+
+    document.getElementById("evidence-pill-btn").addEventListener("click", () => {
+      switchTab("notebook");
+      switchSubtab("evidence");
+    });
+
+    document.getElementById("go-verdict-btn").addEventListener("click", () => {
+      switchSubtab("verdict");
+    });
+
+    document.getElementById("hint-btn").addEventListener("click", openHintModal);
+    document.getElementById("sfx-btn").addEventListener("click", toggleSfx);
+    document.getElementById("sound-btn").addEventListener("click", toggleRainSound);
+    document.getElementById("reset-btn").addEventListener("click", () => {
+      if (confirm("Почати справу «Квартира № 404» спочатку? Увесь поточний прогрес буде очищено.")) {
+        resetGame();
+      }
+    });
+
+    document.getElementById("phone-home-btn").addEventListener("click", goPhoneHome);
+
+    document.getElementById("toggle-compare-btn").addEventListener("click", () => {
+      SFX.pinKey();
+      state.compareMode = !state.compareMode;
+      saveState();
+      renderSurveillance();
+    });
+
+    document.getElementById("compare-left-select").addEventListener("change", (e) => {
+      state.compareLeft = e.target.value;
+      saveState();
+      renderCctvCompare();
+    });
+
+    document.getElementById("compare-right-select").addEventListener("change", (e) => {
+      state.compareRight = e.target.value;
+      saveState();
+      renderCctvCompare();
+    });
+
+    document.getElementById("log-parking-btn").addEventListener("click", () => {
+      collectEvidence("ev_parking_log");
+      renderSurveillance();
+    });
+
+    document.getElementById("dialogue-log").addEventListener("click", cancelTypewriter);
+    document.getElementById("open-present-btn").addEventListener("click", openPresentModal);
+    document.getElementById("close-present-modal").addEventListener("click", () => {
+      document.getElementById("present-modal").classList.add("hidden");
+    });
+    document.getElementById("close-hint-modal").addEventListener("click", () => {
+      document.getElementById("hint-modal").classList.add("hidden");
+    });
+
+    document.getElementById("close-lightbox-btn").addEventListener("click", () => {
+      document.getElementById("lightbox-modal").classList.add("hidden");
+    });
+    document.getElementById("lightbox-zoom-btn").addEventListener("click", (e) => {
+      const btn = e.currentTarget;
+      const target = document.getElementById("lb-target");
+      if (!target) return;
+      const zoomed = btn.dataset.zoomed === "1";
+      target.classList.toggle("zoomed", !zoomed);
+      btn.dataset.zoomed = zoomed ? "0" : "1";
+      btn.textContent = zoomed ? "🔍 Збільшити" : "🔎 Зменшити";
+    });
+
+    document.getElementById("player-notes").addEventListener("input", (e) => {
+      state.playerNotes = e.target.value;
+      saveState();
+    });
+
+    ["present-modal", "hint-modal", "lightbox-modal"].forEach((id) => {
+      const m = document.getElementById(id);
+      m.addEventListener("click", (e) => {
+        if (e.target === m) m.classList.add("hidden");
+      });
+    });
+
+    window.addEventListener("resize", () => {
+      if (state.activeTab === "notebook" && state.activeSubtab === "board") {
+        drawBoardStrings();
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        ["present-modal", "hint-modal", "lightbox-modal"].forEach((id) => {
+          document.getElementById(id).classList.add("hidden");
+        });
+      }
+    });
+
+    updateCounters();
+    switchTab(state.activeTab || "apartment");
+  }
+
+  init();
+})();

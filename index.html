@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#080b11" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Квартира 404" />
+  <link rel="manifest" href="manifest.json" />
+  <title>Квартира № 404 — Інтерактивна детективна справа</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-atmosphere" aria-hidden="true"></div>
+  <div class="film-grain" aria-hidden="true"></div>
+
+  <!-- ПРОЛОГ (ВСТУПНИЙ ЕКРАН) -->
+  <div id="prologue-overlay" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-labelledby="prologue-title">
+    <div class="prologue-card">
+      <div class="case-stamp">СЕКРЕТНЕ ДОСЬЄ · СПРАВА № 404</div>
+      <div class="prologue-grid">
+        <div class="prologue-photo-wrap">
+          <img src="assets/portrait-solomiya.jpg" alt="Соломія Кравчук" class="prologue-photo" />
+          <div class="photo-caption">
+            <strong>Соломія Кравчук, 31 рік</strong>
+            <span>Журналістка · зріст 164 см · зникла 14.11</span>
+          </div>
+        </div>
+        <div class="prologue-body">
+          <h1 id="prologue-title">Квартира № 404</h1>
+          <p class="prologue-lead">
+            У ніч із 14 на 15 листопада в Києві безслідно зникла журналістка-розслідувачка <strong>Соломія Кравчук</strong> — напередодні публікації матеріалу про будівельну аферу «Атлант-Буд».
+          </p>
+          <p>
+            Поліція закрила перевірку за 48 годин як «добровільний від’їзд до Варшави»: камера під’їзду о 00:42 зняла жінку в її червоному пальті з валізою, а з картки купили квиток на потяг.
+          </p>
+          <blockquote class="prologue-quote">
+            «Вона не поїхала у Варшаву. Поліція не дивилася в деталі. Перевір ніч 14 листопада з 21:00 до 01:30. Не довіряй нікому на слово.»
+            <cite>— Анонімна записка з коробки, в якій лежали ключі від кв. 404 та резервний телефон Соломії</cite>
+          </blockquote>
+          <div class="prologue-actions">
+            <button id="start-case-btn" class="btn btn-primary btn-lg" type="button">
+              🔑 Увійти у квартиру № 404
+            </button>
+            <span class="prologue-time">Орієнтовний час: 20–40 хв · Озвучені голосові · Автозбереження</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ОСНОВНА ОБОЛОНКА ГРИ -->
+  <div id="app-shell" class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <div>
+          <div class="brand-title">Квартира № 404</div>
+          <div class="brand-sub"><span class="hide-sm">Справа Соломії Кравчук · </span><span id="case-timer">00:00</span></div>
+        </div>
+      </div>
+
+      <nav class="desktop-nav" aria-label="Розділи розслідування">
+        <button class="nav-tab active" data-tab="apartment" type="button">
+          <span class="nav-ico">🏠</span><span>Квартира</span>
+        </button>
+        <button class="nav-tab" data-tab="phone" type="button">
+          <span class="nav-ico">📱</span><span>Телефон</span>
+          <span id="phone-badge" class="nav-badge hidden">!</span>
+        </button>
+        <button class="nav-tab" data-tab="surveillance" type="button">
+          <span class="nav-ico">📹</span><span>Камери</span>
+        </button>
+        <button class="nav-tab" data-tab="interrogations" type="button">
+          <span class="nav-ico">🗣️</span><span>Допити</span>
+          <span id="interrogations-badge" class="nav-badge nav-badge-amber hidden">N</span>
+        </button>
+        <button class="nav-tab" data-tab="notebook" type="button">
+          <span class="nav-ico">🗂️</span><span>Дошка і Фінал</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button id="evidence-pill-btn" class="pill-btn" type="button" title="Перейти до зібраних доказів">
+          🔎 <span id="evidence-count">2</span><span class="muted"> / 20</span>
+        </button>
+        <button id="hint-btn" class="icon-btn" type="button" title="Отримати м’яку підказку без спойлерів">
+          💡 <span class="hide-sm">Підказка</span>
+        </button>
+        <button id="sfx-btn" class="icon-btn active-sound" type="button" title="Звуки інтерфейсу (PIN, викриття, дошка)" aria-pressed="true">
+          🔔
+        </button>
+        <button id="sound-btn" class="icon-btn" type="button" title="Фоновий звук нічного дощу" aria-pressed="false">
+          🔇
+        </button>
+        <button id="reset-btn" class="icon-btn" type="button" title="Почати справу спочатку">
+          ↺
+        </button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- ВКЛАДКА 1: КВАРТИРА № 404 -->
+      <section id="tab-apartment" class="tab-panel active" aria-label="Огляд квартири № 404">
+        <div class="panel-header">
+          <div>
+            <span class="eyebrow">ОГЛЯД МІСЦЯ ПОДІЇ · ЖК «БЕРКОВЕЦЬКИЙ ДВІР», 4-Й ПОВЕРХ</span>
+            <h2>Квартира № 404</h2>
+          </div>
+          <div class="zone-counter">
+            Оглянуто зон: <strong id="zones-found-count">0 / 6</strong>
+          </div>
+        </div>
+
+        <div class="apartment-layout">
+          <div class="scene-stage">
+            <div class="scene-image-wrap">
+              <img src="assets/apartment-scene.jpg" alt="Інтер’єр квартири № 404 вночі" class="scene-img" />
+              <div id="hotspots-layer" class="hotspots-layer"></div>
+            </div>
+            <div id="zone-quick-bar" class="zone-quick-bar" aria-label="Швидкий вибір зон квартири"></div>
+          </div>
+
+          <aside id="zone-inspector" class="inspector-card">
+            <div class="inspector-placeholder">
+              <div class="placeholder-icon">🔦</div>
+              <h3>Оглянь кімнату</h3>
+              <p>Натискай на підсвічені точки на фото квартири або на кнопки під ним, щоб дослідити стіл, ноутбук, келихи, диван та передпокій.</p>
+              <div class="mini-tip">Усі знайдені зачіпки автоматично потрапляють у твій Блокнот, на Дошку зв’язків і в Допити.</div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 2: ВІРТУАЛЬНИЙ СМАРТФОН СОЛОМІЇ -->
+      <section id="tab-phone" class="tab-panel" aria-label="Резервний смартфон Соломії">
+        <div class="panel-header">
+          <div>
+            <span class="eyebrow">РЕЧОВИЙ ДОКАЗ · ЗНАЙДЕНО В АНОНІМНІЙ ПОСИЛЦІ</span>
+            <h2>Резервний смартфон Соломії</h2>
+          </div>
+          <div class="panel-subnote">Перевіряй чати, слухай голосові повідомлення, збільшуй документи та зламуй Сейф нотаток.</div>
+        </div>
+
+        <div class="phone-stage">
+          <div class="phone-device">
+            <div class="phone-notch" aria-hidden="true"></div>
+            <div class="phone-statusbar">
+              <span>21:42</span>
+              <span class="phone-carrier">Kyivstar · LTE</span>
+              <span>🔋 64%</span>
+            </div>
+            <div id="phone-screen" class="phone-screen"></div>
+            <div class="phone-bottom-bar">
+              <button id="phone-home-btn" class="phone-home-pill" type="button" title="На головний екран телефона">
+                Головний екран
+              </button>
+            </div>
+          </div>
+
+          <aside class="phone-guide-card">
+            <h3>Нотатка експерта</h3>
+            <p>Основний телефон Соломії вимкнувся вночі 15 листопада на вокзалі, але цей старий iPhone SE лежав у схованці й автоматично синхронізував частину чатів, голосових, галереї та «Розумного дому».</p>
+            <ul class="guide-list">
+              <li><strong>💬 Чати + 🎙️ Голосові:</strong> слухай аудіоповідомлення або відкривай розшифровку, звертай увагу на деталі та стиль мовлення.</li>
+              <li><strong>🖼️ Галерея:</strong> натискай на будь-який документ, щоб відкрити його у повноекранному зумі.</li>
+              <li><strong>🔐 Сейф нотаток:</strong> два захищені файли вимагають 4-значні PIN-коди — їх можна чесно вивести з доказів!</li>
+              <li><strong>🎵 Розумний дім:</strong> показує точний час підключення пристроїв і роботи колонки.</li>
+            </ul>
+            <div id="phone-progress-box" class="phone-progress-box"></div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 3: КАМЕРИ Й МАТЕРІАЛИ СПРАВИ -->
+      <section id="tab-surveillance" class="tab-panel" aria-label="Камери спостереження та матеріали об’єкта">
+        <div class="panel-header">
+          <div>
+            <span class="eyebrow">ВІДЕОНАГЛЯД ЖК ТА ОБЛІК АВТОТРАНСПОРТУ</span>
+            <h2>Камери й матеріали справи</h2>
+          </div>
+          <button id="toggle-compare-btn" class="btn btn-secondary" type="button">
+            ⚖️ Порівняти 2 кадри поруч
+          </button>
+        </div>
+
+        <div id="weather-banner" class="info-banner"></div>
+
+        <!-- Звичайний перегляд CCTV -->
+        <div id="cctv-single-view" class="cctv-layout">
+          <div class="cctv-thumbs" id="cctv-thumbs"></div>
+          <div class="cctv-viewer" id="cctv-viewer"></div>
+        </div>
+
+        <!-- Режим порівняння 2 кадрів поруч -->
+        <div id="cctv-compare-view" class="cctv-compare hidden">
+          <div class="compare-controls">
+            <label>Кадр ліворуч:
+              <select id="compare-left-select"></select>
+            </label>
+            <label>Кадр праворуч:
+              <select id="compare-right-select"></select>
+            </label>
+          </div>
+          <div class="compare-grid" id="compare-grid"></div>
+        </div>
+
+        <div class="surveillance-bottom-grid">
+          <div class="card-box">
+            <div class="card-box-head">
+              <div>
+                <span class="eyebrow">КПП ПІДЗЕМНОГО ПАРКІНГУ</span>
+                <h3>Журнал шлагбаума (14–15 листопада)</h3>
+              </div>
+              <button id="log-parking-btn" class="btn btn-amber btn-sm" type="button">
+                📌 Зафіксувати в докази
+              </button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table" id="parking-table">
+                <thead>
+                  <tr>
+                    <th>Час</th>
+                    <th>Напрямок</th>
+                    <th>Транспорт</th>
+                    <th>Пропуск / примітка</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card-box">
+            <div class="card-box-head">
+              <div>
+                <span class="eyebrow">ОФІЦІЙНІ ТА ОТРИМАНІ ВИТЯГИ</span>
+                <h3>Додаткові файли справи</h3>
+              </div>
+            </div>
+            <div id="extra-case-files" class="extra-files-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 4: ДОПИТИ -->
+      <section id="tab-interrogations" class="tab-panel" aria-label="Допити підозрюваних">
+        <div class="panel-header">
+          <div>
+            <span class="eyebrow">РОЗМОВИ, ШКАЛА ТИСКУ ТА ПЕРЕХРЕСНІ ПИТАННЯ</span>
+            <h2>Допити</h2>
+          </div>
+          <div class="panel-subnote">Слідкуй за новими питаннями <strong>NEW</strong> та тисни «Пред’явити доказ», щоб зламати захист.</div>
+        </div>
+
+        <div id="suspect-selector" class="suspect-selector"></div>
+
+        <div class="interrogation-layout">
+          <aside id="suspect-dossier" class="suspect-dossier"></aside>
+
+          <div class="interrogation-room">
+            <div id="dialogue-log" class="dialogue-log" aria-live="polite" title="Натисни, щоб миттєво завершити набір репліки"></div>
+
+            <div class="interrogation-controls">
+              <div class="controls-section">
+                <div class="controls-label">Запитання</div>
+                <div id="questions-list" class="questions-list"></div>
+              </div>
+              <div class="controls-section present-row">
+                <button id="open-present-btn" class="btn btn-crimson" type="button">
+                  ⚡ Пред’явити доказ на стіл
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ВКЛАДКА 5: БЛОКНОТ, ДОШКА З ЧЕРВОНИМИ НИТКАМИ ТА ФІНАЛ -->
+      <section id="tab-notebook" class="tab-panel" aria-label="Блокнот детектива, дошка зв’язків та вердикт">
+        <div class="panel-header">
+          <div>
+            <span class="eyebrow">АНАЛІЗ СПРАВИ, ДЕДУКЦІЯ ТА ВЕРДИКТ</span>
+            <h2>Блокнот і Дошка детектива</h2>
+          </div>
+          <button id="go-verdict-btn" class="btn btn-primary" type="button">
+            ⚖️ Висунути звинувачення
+          </button>
+        </div>
+
+        <div class="subtab-bar" role="tablist">
+          <button class="subtab-btn active" data-subtab="evidence" type="button">🔎 Докази</button>
+          <button class="subtab-btn" data-subtab="board" type="button">🧵 Дошка зв’язків <span id="board-sub-badge" class="sub-pill">0/5</span></button>
+          <button class="subtab-btn" data-subtab="timeline" type="button">🕒 Хронологія ночі</button>
+          <button class="subtab-btn" data-subtab="memo" type="button">📝 Мої нотатки</button>
+          <button class="subtab-btn accent" data-subtab="verdict" type="button">⚖️ Фінальний вердикт</button>
+        </div>
+
+        <div id="subtab-evidence" class="subtab-panel active">
+          <div class="filter-chips" id="evidence-filters"></div>
+          <div id="evidence-grid" class="evidence-grid"></div>
+        </div>
+
+        <div id="subtab-board" class="subtab-panel">
+          <div id="board-status-bar" class="board-status-bar"></div>
+          <div id="corkboard-wrap" class="corkboard-wrap">
+            <svg id="board-svg" class="board-svg" aria-hidden="true"></svg>
+            <div id="board-grid" class="board-grid"></div>
+          </div>
+          <div id="board-deductions" class="board-deductions"></div>
+        </div>
+
+        <div id="subtab-timeline" class="subtab-panel">
+          <div class="timeline-intro">
+            Хронологія автоматично заповнюється фактами, які ти підтвердила. Звертай особливу увагу на проміжок між <strong>21:36</strong> та <strong>22:45</strong>.
+          </div>
+          <div id="timeline-list" class="timeline-list"></div>
+        </div>
+
+        <div id="subtab-memo" class="subtab-panel">
+          <div class="memo-card">
+            <label for="player-notes" class="memo-label">Твої власні версії, підозри та паролі (зберігаються автоматично)</label>
+            <textarea
+              id="player-notes"
+              class="memo-textarea"
+              placeholder="Наприклад: зріст Соломії 164 см, хто виходив о 00:42? Що не так із камерою? Коди для сейфа..."
+            ></textarea>
+          </div>
+        </div>
+
+        <div id="subtab-verdict" class="subtab-panel">
+          <div id="verdict-form-wrap" class="verdict-card"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- МОБІЛЬНА НИЖНЯ НАВІГАЦІЯ -->
+    <nav class="mobile-nav" aria-label="Мобільна навігація">
+      <button class="mobile-tab active" data-tab="apartment" type="button"><span>🏠</span><small>Квартира</small></button>
+      <button class="mobile-tab" data-tab="phone" type="button"><span>📱</span><small>Телефон</small></button>
+      <button class="mobile-tab" data-tab="surveillance" type="button"><span>📹</span><small>Камери</small></button>
+      <button class="mobile-tab" data-tab="interrogations" type="button"><span>🗣️</span><small>Допити</small></button>
+      <button class="mobile-tab" data-tab="notebook" type="button"><span>🧵</span><small>Дошка</small></button>
+    </nav>
+  </div>
+
+  <!-- МОДАЛКА ПРЕД’ЯВЛЕННЯ ДОКАЗУ -->
+  <div id="present-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="present-modal-title">
+    <div class="modal-box">
+      <div class="modal-head">
+        <div>
+          <span class="eyebrow">КОНФРОНТАЦІЯ</span>
+          <h3 id="present-modal-title">Обери доказ, щоб покласти на стіл</h3>
+        </div>
+        <button id="close-present-modal" class="close-btn" type="button" aria-label="Закрити">✕</button>
+      </div>
+      <div id="present-evidence-list" class="present-grid"></div>
+    </div>
+  </div>
+
+  <!-- МОДАЛКА ПІДКАЗКИ -->
+  <div id="hint-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="hint-modal-title">
+    <div class="modal-box modal-sm">
+      <div class="modal-head">
+        <div>
+          <span class="eyebrow">ПОРАДА НАПАРНИКА</span>
+          <h3 id="hint-modal-title">Куди подивитися далі?</h3>
+        </div>
+        <button id="close-hint-modal" class="close-btn" type="button" aria-label="Закрити">✕</button>
+      </div>
+      <div id="hint-content" class="hint-body"></div>
+    </div>
+  </div>
+
+  <!-- ПОВНОЕКРАННИЙ LIGHTBOX (ЗУМ ФОТО Й ДОКУМЕНТІВ) -->
+  <div id="lightbox-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Повноекранний перегляд">
+    <div class="lightbox-shell">
+      <div class="lightbox-toolbar">
+        <div id="lightbox-title" class="lightbox-title">Перегляд</div>
+        <div class="lightbox-tools">
+          <button id="lightbox-zoom-btn" class="btn btn-secondary btn-sm" type="button">🔍 Збільшити 1.7×</button>
+          <button id="close-lightbox-btn" class="close-btn" type="button" aria-label="Закрити">✕</button>
+        </div>
+      </div>
+      <div id="lightbox-stage" class="lightbox-stage"></div>
+    </div>
+  </div>
+
+  <!-- МОДАЛКА ФІНАЛУ -->
+  <div id="ending-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="ending-title">
+    <div class="modal-box modal-lg">
+      <div id="ending-content"></div>
+    </div>
+  </div>
+
+  <!-- СПОВІЩЕННЯ ПРО НОВИЙ ДОКАЗ (TOAST) -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
