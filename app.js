@@ -1059,7 +1059,7 @@
           <div class="ios-passcode-screen">
             <div class="ios-lock-glyph">🔒</div>
             <div class="ios-passcode-title">Введіть код допуску</div>
-            <div class="pin-hint"><strong>Підказка:</strong> ${escapeHtml(note.hint)}</div>
+            ${note.hint ? `<div class="ios-owner-hint">Підказка пароля: ${escapeHtml(note.hint)}</div>` : `<div class="ios-owner-hint" style="opacity:0.55;">Код із 4 цифр</div>`}
             <div id="pin-dots" class="pin-dots">
               ${[0, 1, 2, 3].map((i) => `<div class="pin-dot ${pinBuffer[i] ? "filled" : ""}"></div>`).join("")}
             </div>
@@ -1128,7 +1128,7 @@
         SFX.pinError();
         const dotsWrap = document.getElementById("pin-dots");
         dotsWrap.classList.add("shake");
-        if (errEl) errEl.textContent = "Неправильний код допуску. Перевір підказку!";
+        if (errEl) errEl.textContent = "Неправильний код допуску";
         setTimeout(() => {
           pinBuffer = "";
           renderPhone();
