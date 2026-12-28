@@ -1696,10 +1696,12 @@
     list.innerHTML = state.collectedEvidence
       .map((id) => {
         const ev = DATA.evidence[id];
-        const hitConfront = suspect.confrontations.find(
-          (c) => state.brokenConfrontations[c.id] && c.evidenceIds.includes(id)
-        );
         const alreadyShown = shownList.includes(id);
+        const hitConfront =
+          alreadyShown &&
+          suspect.confrontations.find(
+            (c) => state.brokenConfrontations[c.id] && c.evidenceIds.includes(id)
+          );
         const cls = hitConfront ? "is-hit" : alreadyShown ? "is-shown" : "";
         const tag = hitConfront
           ? `<span class="present-tag hit">✓ Спрацювало</span>`
