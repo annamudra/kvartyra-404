@@ -205,33 +205,6 @@ button {
   margin-bottom: 0;
 }
 
-.prologue-step-tabs {
-  display: inline-flex;
-  gap: 4px;
-  padding: 3px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--border);
-}
-
-.prologue-tab {
-  padding: 6px 12px;
-  border-radius: 7px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  transition: background 0.16s ease, color 0.16s ease;
-}
-
-.prologue-tab:hover {
-  color: var(--text);
-}
-
-.prologue-tab.active {
-  background: var(--amber-soft);
-  color: #f8d48b;
-}
-
 .police-dossier-sheet {
   background: linear-gradient(175deg, #f3efe6 0%, #e7e1d3 100%);
   color: #191c22;
@@ -6671,131 +6644,10 @@ button {
 
 .toast strong { color: var(--amber); display: block; font-size: 0.78rem; font-family: var(--font-mono); }
 /* ============================================================================
-   ЛОКАЦІЯ «ОФІС ДЕТЕКТИВА» (ІНТЕРАКТИВНИЙ СТІЛ ІЗ ТЕЛЕФОНОМ)
+   ЛОКАЦІЯ «ОФІС ДЕТЕКТИВА» (ІНТЕРАКТИВНИЙ КАБІНЕТ БЕЗ ПІДКАЗОК)
    ============================================================================ */
 .office-scene-wrap {
-  cursor: default;
-}
-
-.office-hotspots-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  pointer-events: none;
-}
-
-.office-hotspot {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  pointer-events: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 0;
-  background: none;
-  border: none;
-  z-index: 5;
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), z-index 0.1s;
-}
-
-.office-hotspot:hover,
-.office-hotspot:focus-visible,
-.office-hotspot.selected {
-  transform: translate(-50%, -54%) scale(1.07);
-  z-index: 10;
-  outline: none;
-}
-
-.office-hs-orb {
-  position: relative;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: rgba(13, 18, 30, 0.88);
-  border: 2px solid rgba(230, 170, 62, 0.72);
-  box-shadow: 0 0 22px rgba(230, 170, 62, 0.32), 0 8px 20px rgba(0, 0, 0, 0.65);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 1.3rem;
-  backdrop-filter: blur(6px);
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
-}
-
-.office-hotspot.is-phone .office-hs-orb {
-  width: 56px;
-  height: 56px;
-  font-size: 1.55rem;
-  border-color: #60b7ff;
-  box-shadow: 0 0 28px rgba(88, 166, 255, 0.55), 0 10px 24px rgba(0, 0, 0, 0.72);
-  animation: officePhoneGlow 2.4s ease-in-out infinite;
-}
-
-.office-hotspot:hover .office-hs-orb,
-.office-hotspot.selected .office-hs-orb {
-  border-color: #fff;
-  box-shadow: 0 0 30px rgba(230, 170, 62, 0.65), 0 10px 24px rgba(0, 0, 0, 0.75);
-}
-
-.office-hs-label {
-  padding: 3px 10px;
-  border-radius: 8px;
-  background: rgba(10, 14, 24, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: var(--text);
-  font-size: 0.75rem;
-  font-weight: 600;
-  white-space: nowrap;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.65);
-}
-
-.office-hs-label .pin-tag-compact {
-  display: none;
-}
-
-.office-hotspot.is-phone .office-hs-label {
-  border-color: rgba(88, 166, 255, 0.55);
-  color: #d6ecff;
-}
-
-.office-quick-bar {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.office-quick-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 11px;
-  border-radius: 11px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  text-align: left;
-  font-size: 0.8rem;
-  font-weight: 600;
-  transition: border-color 0.16s ease, background 0.16s ease;
-}
-
-.office-quick-btn:hover,
-.office-quick-btn.active {
-  border-color: var(--amber);
-  background: rgba(230, 170, 62, 0.1);
-}
-
-.office-quick-btn.is-phone {
-  border-color: rgba(88, 166, 255, 0.45);
-  background: rgba(88, 166, 255, 0.08);
-}
-
-.office-quick-btn small {
-  display: block;
-  font-size: 0.69rem;
-  font-weight: 500;
-  color: var(--text-muted);
+  cursor: zoom-in;
 }
 
 .office-insp-box {
@@ -6849,11 +6701,6 @@ button {
 
 .office-insp-actions .btn {
   width: 100%;
-}
-
-@keyframes officePhoneGlow {
-  0%, 100% { box-shadow: 0 0 22px rgba(88, 166, 255, 0.48), 0 8px 20px rgba(0, 0, 0, 0.7); }
-  50% { box-shadow: 0 0 36px rgba(88, 166, 255, 0.8), 0 8px 20px rgba(0, 0, 0, 0.7); }
 }
 
 /* ============================================================================
@@ -7891,12 +7738,6 @@ button {
   .hide-sm { display: none; }
   .topbar-map-btn { display: none !important; }
   .zone-quick-bar { grid-template-columns: repeat(2, 1fr); }
-  .office-quick-bar { grid-template-columns: repeat(2, 1fr); }
-  .office-hs-orb { width: 34px; height: 34px; font-size: 1rem; }
-  .office-hotspot.is-phone .office-hs-orb { width: 40px; height: 40px; font-size: 1.15rem; }
-  .office-hs-label { font-size: 0.6rem; padding: 1.5px 6px; }
-  .office-hs-label .pin-tag-full { display: none; }
-  .office-hs-label .pin-tag-compact { display: inline; }
   .scene-arrow-btn {
     bottom: 8px;
     padding: 6px 10px;

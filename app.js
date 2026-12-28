@@ -12,7 +12,7 @@
       activeTab: "map",
       activeSubtab: "evidence",
       evidenceFilter: "all",
-      collectedEvidence: ["ev_box_note", "ev_police_report"],
+      collectedEvidence: ["ev_box_note"],
       unseenEvidence: [],
       activeRoom: "living",
       detectiveLocation: "office",
@@ -103,7 +103,8 @@
   let expandedEvidenceIds = new Set();
   let presentModalFilter = "all";
   let selectedMapLocation = null;
-  let selectedOfficeItem = "office_phone";
+  let selectedOfficeItem = null;
+  let notebookReturnTab = null;
   let mapTravelAnim = null;
 
   const EVIDENCE_ORDER = Object.keys(DATA.evidence);
@@ -717,9 +718,37 @@
     if (boardBtn) boardBtn.classList.toggle("is-active", state.activeTab === "notebook" && state.activeSubtab !== "evidence");
   }
 
+  function getNotebookBackTarget() {
+    const validTabs = ["office", "phone", "apartment", "surveillance", "interrogations"];
+    if (notebookReturnTab && validTabs.includes(notebookReturnTab)) {
+      return notebookReturnTab;
+    }
+    if (state.detectiveLocation === "apt_404") return "apartment";
+    if (state.detectiveLocation === "surveillance") return "surveillance";
+    if (DATA.suspects[state.detectiveLocation]) return "interrogations";
+    return "office";
+  }
+
+  function syncNotebookBackButton() {
+    const btn = document.getElementById("notebook-back-btn");
+    if (!btn) return;
+    const target = getNotebookBackTarget();
+    const labels = {
+      office: "← 🕵️ До офісу",
+      phone: "← 📱 До iPhone",
+      apartment: "← 🏠 До квартири",
+      surveillance: "← 📹 До камер",
+      interrogations: "← 🗣️ До допиту"
+    };
+    btn.textContent = labels[target] || "← 🕵️ До офісу";
+  }
+
   function switchTab(tabId) {
     stopVoicePlayback();
     if (tabId !== "map") cancelMapTravel(true);
+    if (tabId === "notebook" && state.activeTab && state.activeTab !== "notebook") {
+      notebookReturnTab = state.activeTab;
+    }
     state.activeTab = tabId;
     if (tabId === "apartment") syncDetectiveLocation("apt_404", false);
     if (tabId === "office" || tabId === "phone") syncDetectiveLocation("office", false);
@@ -741,7 +770,11 @@
     syncTopbarPills();
 
     if (tabId === "apartment") renderApartment();
-    if (tabId === "office") renderOffice();
+    if (tabId === "office") {
+      const officeFb = document.getElementById("office-feedback");
+      if (officeFb) officeFb.textContent = "";
+      renderOffice();
+    }
     if (tabId === "map") renderCityMap();
     if (tabId === "phone") renderPhone();
     if (tabId === "surveillance") renderSurveillance();
@@ -2077,25 +2110,17 @@
   }
 
   // ==========================================================================
-  // ЛОКАЦІЯ «ОФІС ДЕТЕКТИВА» (ІНТЕРАКТИВНИЙ РОБОЧИЙ СТІЛ ІЗ ТЕЛЕФОНОМ)
+  // ЛОКАЦІЯ «ОФІС ДЕТЕКТИВА» (ІНТЕРАКТИВНИЙ КАБІНЕТ БЕЗ ПІДКАЗОК)
   // ==========================================================================
   function getOfficeItems() {
     const pProg = getPhoneCluesProgress();
-    const lockNote = state.phonePasscodeUnlocked
-      ? `Розблоковано · ${pProg.found}/${pProg.total}`
-      : `Заблоковано (PIN)`;
     return [
       {
         id: "office_phone",
         icon: "📱",
         label: "Резервний iPhone",
-        mobileLabel: "iPhone",
-        sub: lockNote,
-        x: 48.0,
-        y: 70.6,
-        isPhone: true,
-        badge: pProg.found < pProg.total ? "!" : "✓",
-        badgeClass: pProg.found < pProg.total ? "alert-badge" : "cracked-badge",
+        hitBoxes: [{ x1: 43.8, x2: 56.0, y1: 74.5, y2: 85.5 }],
+        priority: 3,
         title: "Резервний iPhone Соломії",
         eyebrow: "РЕЧОВИЙ ДОКАЗ · ПІД НАСТІЛЬНОЮ ЛАМПОЮ",
         text: state.phonePasscodeUnlocked
@@ -2111,10 +2136,11 @@
         id: "office_parcel",
         icon: "📦",
         label: "Анонімна коробка",
-        mobileLabel: "Коробка",
-        sub: "Записка й ключі 404",
-        x: 24.0,
-        y: 69.5,
+        hitBoxes: [
+          { x1: 17.5, x2: 39.3, y1: 56.0, y2: 80.2 },
+          { x1: 29.5, x2: 41.6, y1: 75.5, y2: 85.2 }
+        ],
+        priority: 2,
         title: "Анонімна посилка й ключі",
         eyebrow: "ДОСТАВЛЕНО 18 ЛИСТОПАДА · ОПЛАТА ГОТІВКОЮ НА ПОДОЛІ",
         text: "Картонна коробка без зворотної адреси. Всередині лежали ключі від квартири № 404, резервний iPhone Соломії та коротка записка: «Вона не поїхала у Варшаву. Перевір ніч 14 листопада з 21:00 до 01:30. Не довіряй нікому на слово.»",
@@ -2128,15 +2154,17 @@
         id: "office_report",
         icon: "📄",
         label: "Рапорт поліції",
-        mobileLabel: "Рапорт",
-        sub: "Справа № 404/11",
-        x: 68.5,
-        y: 72.0,
+        hitBoxes: [
+          { x1: 58.0, x2: 82.5, y1: 74.2, y2: 94.8 },
+          { x1: 53.4, x2: 60.0, y1: 83.5, y2: 92.5 }
+        ],
+        priority: 2,
         title: "Поліцейський рапорт № 404/11",
         eyebrow: "ПЕРЕВІРКУ ЗАКРИТО ЗА 48 ГОДИН",
         text: "Офіційний витяг поліції: паспортні дані Соломії (27.03.1994, зріст 164 см, без авто) та 3 пункти, через які справу списали на «добровільний від’їзд до Варшави».",
         primaryLabel: "📋 Відкрити повний рапорт",
         onPrimary: () => {
+          collectEvidence("ev_police_report");
           SFX.pinKey();
           openEvidenceLightbox("ev_police_report");
         }
@@ -2145,10 +2173,8 @@
         id: "office_board",
         icon: "🧵",
         label: "Дошка зв’язків",
-        mobileLabel: "Дошка",
-        sub: `Ниток: ${state.boardLinksFound.length}/${DATA.board.links.length}`,
-        x: 77.2,
-        y: 32.5,
+        hitBoxes: [{ x1: 60.0, x2: 94.8, y1: 11.0, y2: 55.2 }],
+        priority: 2,
         title: "Дошка розслідування",
         eyebrow: "АНАЛІЗ ДОКАЗІВ · ЧЕРВОНІ НИТКИ",
         text: `На стіні твого офісу — пробкова дошка для зіставлення фактів. Зараз знайдено ${state.boardLinksFound.length} із ${DATA.board.links.length} ключових зв’язків та ${state.collectedEvidence.length} із ${Object.keys(DATA.evidence).length} доказів.`,
@@ -2162,55 +2188,108 @@
     ];
   }
 
-  function renderOffice() {
-    const hsLayer = document.getElementById("office-hotspots-layer");
-    const quickBar = document.getElementById("office-quick-bar");
-    const inspector = document.getElementById("office-inspector");
-    if (!hsLayer || !quickBar || !inspector) return;
+  const OFFICE_AMBIENT_HINTS = [
+    {
+      hitBox: { x1: 83.5, x2: 93.2, y1: 69.5, y2: 85.5 },
+      text: "Свіжа нічна кава ще парує — попереду довга ніч."
+    },
+    {
+      hitBox: { x1: 0.0, x2: 27.5, y1: 0.0, y2: 72.0 },
+      text: "За вікном Солом’янки моросить листопадовий дощ."
+    },
+    {
+      hitBox: { x1: 39.2, x2: 53.2, y1: 32.0, y2: 74.0 },
+      text: "Тепле світло латунної лампи падає на робочий стіл."
+    },
+    {
+      hitBox: { x1: 40.0, x2: 58.5, y1: 12.0, y2: 34.0 },
+      text: "Старі архівні папки та довідники з попередніх справ."
+    }
+  ];
+
+  function matchesHitBoxes(item, xPct, yPct) {
+    const boxes = item.hitBoxes || (item.hitBox ? [item.hitBox] : []);
+    return boxes.some((b) => xPct >= b.x1 && xPct <= b.x2 && yPct >= b.y1 && yPct <= b.y2);
+  }
+
+  function handleOfficeSceneClick(e) {
+    const wrap = document.getElementById("office-scene-wrap");
+    if (!wrap) return;
+    const rect = wrap.getBoundingClientRect();
+    const xPct = ((e.clientX - rect.left) / rect.width) * 100;
+    const yPct = ((e.clientY - rect.top) / rect.height) * 100;
 
     const items = getOfficeItems();
-    const active = items.find((it) => it.id === selectedOfficeItem) || items[0];
+    const matches = items
+      .filter((it) => matchesHitBoxes(it, xPct, yPct))
+      .sort((a, b) => (b.priority || 0) - (a.priority || 0));
 
-    hsLayer.innerHTML = items
-      .map((it) => {
-        const badgeHtml = it.badge
-          ? `<span class="map-pin-badge ${it.badgeClass || ""}">${escapeHtml(it.badge)}</span>`
-          : "";
-        return `
-          <button
-            class="office-hotspot ${it.isPhone ? "is-phone" : ""} ${active.id === it.id ? "selected" : ""}"
-            data-office-item="${it.id}"
-            type="button"
-            style="left:${it.x}%; top:${it.y}%;"
-            aria-label="${escapeHtml(it.label)}"
-          >
-            <span class="office-hs-orb">${it.icon}${badgeHtml}</span>
-            <span class="office-hs-label">
-              <span class="pin-tag-full">${escapeHtml(it.label)}</span>
-              <span class="pin-tag-compact">${escapeHtml(it.mobileLabel || it.label)}</span>
-            </span>
-          </button>
-        `;
-      })
-      .join("");
+    const fb = document.getElementById("office-feedback");
 
-    quickBar.innerHTML = items
-      .map(
-        (it) => `
-          <button
-            class="office-quick-btn ${it.isPhone ? "is-phone" : ""} ${active.id === it.id ? "active" : ""}"
-            data-office-quick="${it.id}"
-            type="button"
-          >
-            <span style="font-size:1.15rem;">${it.icon}</span>
-            <span>
-              ${escapeHtml(it.label)}
-              <small>${escapeHtml(it.sub)}</small>
-            </span>
-          </button>
-        `
-      )
-      .join("");
+    if (matches.length > 0) {
+      if (fb) fb.textContent = "";
+      const item = matches[0];
+      if (item.id === "office_phone" || item.id === "office_board") {
+        selectedOfficeItem = null;
+        item.onPrimary();
+        return;
+      }
+      if (selectedOfficeItem === item.id) {
+        item.onPrimary();
+        return;
+      }
+      selectedOfficeItem = item.id;
+      if (item.id === "office_report") {
+        const isNew = collectEvidence("ev_police_report");
+        if (!isNew) SFX.pinKey();
+      } else {
+        SFX.pinKey();
+      }
+      renderOffice();
+      return;
+    }
+
+    SFX.forensicMiss();
+    const ripple = document.createElement("div");
+    ripple.className = "scene-search-ripple";
+    ripple.style.left = `${xPct}%`;
+    ripple.style.top = `${yPct}%`;
+    wrap.appendChild(ripple);
+    setTimeout(() => ripple.remove(), 750);
+
+    if (fb) {
+      const ambient = OFFICE_AMBIENT_HINTS.find(
+        (z) => xPct >= z.hitBox.x1 && xPct <= z.hitBox.x2 && yPct >= z.hitBox.y1 && yPct <= z.hitBox.y2
+      );
+      if (ambient) {
+        fb.textContent = ambient.text;
+      } else {
+        const phrases = [
+          "Тут нічого особливого. Придивись уважніше до кабінету.",
+          "Порожньо — спробуй оглянути інші предмети в кімнаті."
+        ];
+        fb.textContent = phrases[Math.floor(Math.random() * phrases.length)];
+      }
+    }
+  }
+
+  function renderOffice() {
+    const inspector = document.getElementById("office-inspector");
+    if (!inspector) return;
+
+    const items = getOfficeItems();
+    const active = selectedOfficeItem ? items.find((it) => it.id === selectedOfficeItem) : null;
+
+    if (!active) {
+      inspector.innerHTML = `
+        <div class="inspector-placeholder">
+          <div class="placeholder-icon">🕵️</div>
+          <h3>Твій нічний кабінет</h3>
+          <p>Озирнися в офісі й натискай прямо на предмети в кімнаті, щоб роздивитися їх ближче або продовжити роботу зі справою.</p>
+        </div>
+      `;
+      return;
+    }
 
     inspector.innerHTML = `
       <div class="office-insp-box">
@@ -2226,53 +2305,12 @@
           <button id="office-primary-action" class="btn btn-primary" type="button">
             ${escapeHtml(active.primaryLabel)}
           </button>
-          ${
-            active.id !== "office_phone"
-              ? `<button id="office-secondary-phone" class="btn btn-secondary btn-sm" type="button">📱 Взяти резервний iPhone</button>`
-              : ""
-          }
         </div>
       </div>
     `;
 
     const primaryBtn = document.getElementById("office-primary-action");
     if (primaryBtn) primaryBtn.addEventListener("click", active.onPrimary);
-    const secPhoneBtn = document.getElementById("office-secondary-phone");
-    if (secPhoneBtn) {
-      secPhoneBtn.addEventListener("click", () => {
-        SFX.pinKey();
-        switchTab("phone");
-      });
-    }
-
-    hsLayer.querySelectorAll("[data-office-item]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const id = btn.dataset.officeItem;
-        selectedOfficeItem = id;
-        const item = items.find((x) => x.id === id);
-        if (id === "office_phone" || id === "office_board") {
-          if (item) item.onPrimary();
-          return;
-        }
-        SFX.pinKey();
-        renderOffice();
-      });
-    });
-
-    quickBar.querySelectorAll("[data-office-quick]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const id = btn.dataset.officeQuick;
-        const item = items.find((x) => x.id === id);
-        if (id === "office_phone" || selectedOfficeItem === id) {
-          selectedOfficeItem = id;
-          if (item) item.onPrimary();
-          return;
-        }
-        SFX.pinKey();
-        selectedOfficeItem = id;
-        renderOffice();
-      });
-    });
   }
 
   // ==========================================================================
@@ -3463,14 +3501,15 @@
     parkBtn.textContent = parkLogged ? "✓ У Блокноті" : "📌 Зафіксувати в докази";
 
     const extraEl = document.getElementById("extra-case-files");
+    const hasReport = hasEvidence("ev_police_report");
     const hasAlibi = hasEvidence("ev_olena_alibi");
     const hasDvr = hasEvidence("ev_dvr_log");
     const hasTraffic = hasEvidence("ev_traffic_cam");
 
     extraEl.innerHTML = `
-      <div class="extra-file-card unlocked">
-        <strong>📄 Поліцейський рапорт № 404/11</strong>
-        <p>${escapeHtml(DATA.evidence.ev_police_report.detail)}</p>
+      <div class="extra-file-card ${hasReport ? "unlocked" : ""}">
+        <strong>${hasReport ? "📄 Поліцейський рапорт № 404/11" : "🔒 Поліцейський рапорт № 404/11"}</strong>
+        <p>${hasReport ? escapeHtml(DATA.evidence.ev_police_report.detail) : "Файл ще не оглянуто. Перевір документи на столі у своєму офісі детектива."}</p>
       </div>
       <div class="extra-file-card ${hasAlibi ? "unlocked" : ""}">
         <strong>${hasAlibi ? "⛽ Квитанція АЗС OKKO — Алібі Олени (00:28)" : "🔒 Додатковий матеріал № 1"}</strong>
@@ -5026,6 +5065,8 @@
   }
 
   function renderNotebook() {
+    syncNotebookBackButton();
+
     // 1. Докази
     renderEvidenceSection();
 
@@ -5634,7 +5675,6 @@
       SFX.pinKey();
       document.getElementById("catalog-overlay").classList.add("hidden");
       if (!state.started) {
-        setPrologueStep("intro");
         document.getElementById("prologue-overlay").classList.remove("hidden");
       }
     });
@@ -5655,7 +5695,7 @@
     if (state.activeTab === "phone" && !state.phonePasscodeUnlocked) {
       return {
         title: "Як розблокувати резервний iPhone?",
-        text: "Зазирни у «🛏️ Спальню» квартири № 404: за книжками на полиці лишився стікер Соломії з підказкою щодо коду від резервного iPhone, а точну дату народження знайдеш у її закордонному паспорті в тумбочці або в «Поліцейському рапорті № 404/11» (формат ДДММ)."
+        text: "Зазирни у «🛏️ Спальню» квартири № 404: за книжками на полиці лишився стікер Соломії з підказкою щодо коду від резервного iPhone, а точну дату народження знайдеш у її закордонному паспорті в тумбочці або в «Поліцейському рапорті № 404/11» на столі в офісі детектива (формат ДДММ)."
       };
     }
     const allZones = getAllApartmentHotspots();
@@ -5671,7 +5711,7 @@
     if (!state.phonePasscodeUnlocked) {
       return {
         title: "Розблокуй резервний iPhone Соломії",
-        text: "Зайди в «🕵️ Офіс детектива» на карті Києва та візьми зі столу резервний iPhone. Згадай стікер зі схованки за книжками у спальні: код допуску — день і місяць народження Соломії (ДДММ), які є в її закордонному паспорті та «Поліцейському рапорті № 404/11»."
+        text: "Зайди в «🕵️ Офіс детектива» на карті Києва та візьми зі столу резервний iPhone. Згадай стікер зі схованки за книжками у спальні: код допуску — день і місяць народження Соломії (ДДММ), які є в її закордонному паспорті та «Поліцейському рапорті № 404/11» на столі в офісі."
       };
     }
     if (!hasEvidence("ev_chat_marko") || !hasEvidence("ev_chat_olena_sms") || !hasEvidence("ev_chat_daryna")) {
@@ -5787,6 +5827,8 @@
     pendingLockApp = null;
     selectedBoardNode = null;
     selectedMapLocation = null;
+    selectedOfficeItem = null;
+    notebookReturnTab = null;
     evidenceSearchQuery = "";
     evidenceExpandAll = false;
     expandedEvidenceIds.clear();
@@ -5795,20 +5837,8 @@
     updateCounters();
     document.getElementById("case-timer").textContent = "00:00";
     switchTab("map");
-    setPrologueStep("intro");
     document.getElementById("prologue-overlay").classList.remove("hidden");
     showToast("НОВА ГРА", "Справу «Квартира № 404» розпочато спочатку.");
-  }
-
-  function setPrologueStep(step) {
-    const isReport = step === "report";
-    const introEl = document.getElementById("prologue-step-intro");
-    const reportEl = document.getElementById("prologue-step-report");
-    if (introEl) introEl.classList.toggle("hidden", isReport);
-    if (reportEl) reportEl.classList.toggle("hidden", !isReport);
-    document.querySelectorAll(".prologue-tab").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.pstep === step);
-    });
   }
 
   // ==========================================================================
@@ -5833,23 +5863,6 @@
         if (state.elapsedSeconds % 10 === 0) saveState();
       }
     }, 1000);
-
-    document.querySelectorAll(".prologue-tab").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        SFX.pinKey();
-        setPrologueStep(btn.dataset.pstep);
-      });
-    });
-
-    document.getElementById("prologue-next-report").addEventListener("click", () => {
-      SFX.pinKey();
-      setPrologueStep("report");
-    });
-
-    document.getElementById("prologue-back-intro").addEventListener("click", () => {
-      SFX.pinKey();
-      setPrologueStep("intro");
-    });
 
     document.querySelectorAll(".js-enter-apartment").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -5895,6 +5908,18 @@
     document.getElementById("go-verdict-btn").addEventListener("click", () => {
       switchSubtab("verdict");
     });
+
+    const notebookBackBtn = document.getElementById("notebook-back-btn");
+    if (notebookBackBtn) {
+      notebookBackBtn.addEventListener("click", () => {
+        SFX.pinKey();
+        const target = getNotebookBackTarget();
+        if (target === "office") {
+          selectedOfficeItem = null;
+        }
+        switchTab(target);
+      });
+    }
 
     document.getElementById("apartment-scene-wrap").addEventListener("click", handleSceneClick);
     document.getElementById("flashlight-btn").addEventListener("click", triggerFlashlightScan);
@@ -5959,16 +5984,16 @@
     document.querySelectorAll(".js-back-to-office").forEach((btn) => {
       btn.addEventListener("click", () => {
         SFX.pinKey();
+        selectedOfficeItem = null;
+        const officeFb = document.getElementById("office-feedback");
+        if (officeFb) officeFb.textContent = "";
         switchTab("office");
       });
     });
 
-    const officeOpenPhoneBtn = document.getElementById("office-open-phone-btn");
-    if (officeOpenPhoneBtn) {
-      officeOpenPhoneBtn.addEventListener("click", () => {
-        SFX.pinKey();
-        switchTab("phone");
-      });
+    const officeSceneWrap = document.getElementById("office-scene-wrap");
+    if (officeSceneWrap) {
+      officeSceneWrap.addEventListener("click", handleOfficeSceneClick);
     }
 
     const backMapBtn = document.getElementById("interrogation-back-map-btn");

@@ -25,7 +25,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="style.css?v=42" />
+  <link rel="stylesheet" href="style.css?v=46" />
 </head>
 <body>
   <div class="bg-atmosphere" aria-hidden="true"></div>
@@ -46,18 +46,14 @@
     </div>
   </div>
 
-  <!-- ПРОЛОГ (ВСТУПНИЙ ЕКРАН + РАПОРТ ПОЛІЦІЇ) -->
+  <!-- ПРОЛОГ (ВСТУПНИЙ ЕКРАН) -->
   <div id="prologue-overlay" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-labelledby="prologue-title">
     <div class="prologue-card">
       <div class="prologue-top-row">
         <div class="case-stamp">СЕКРЕТНЕ ДОСЬЄ · СПРАВА № 404</div>
-        <div class="prologue-step-tabs" role="tablist">
-          <button class="prologue-tab active" data-pstep="intro" type="button">1. Посилка</button>
-          <button class="prologue-tab" data-pstep="report" type="button">2. Рапорт поліції № 404/11</button>
-        </div>
       </div>
 
-      <!-- КРОК 1: ВСТУП І ЗАПИСКА -->
+      <!-- ВСТУП І ЗАПИСКА -->
       <div id="prologue-step-intro" class="prologue-grid">
         <div class="prologue-photo-wrap">
           <img src="assets/portrait-solomiya.jpg" alt="Соломія Кравчук" class="prologue-photo" />
@@ -79,72 +75,11 @@
             <cite>— Анонімна записка з коробки</cite>
           </blockquote>
           <div class="prologue-actions">
-            <button id="prologue-next-report" class="btn btn-primary btn-lg" type="button">
-              📄 Прочитати рапорт поліції →
-            </button>
-            <button class="btn btn-secondary btn-sm js-enter-apartment" type="button">
-              Одразу на карту
+            <button id="start-case-btn" class="btn btn-primary btn-lg js-enter-apartment" type="button">
+              🗺️ Відкрити карту справи № 404
             </button>
           </div>
           <div class="prologue-time" style="margin-top:10px;">Орієнтовний час: 20–40 хв · Озвучені голосові · Автозбереження</div>
-        </div>
-      </div>
-
-      <!-- КРОК 2: ОФІЦІЙНИЙ РАПОРТ ПОЛІЦІЇ -->
-      <div id="prologue-step-report" class="prologue-report-step hidden">
-        <div class="police-dossier-sheet">
-          <div class="police-sheet-head">
-            <div>
-              <div class="police-sheet-org">НАЦІОНАЛЬНА ПОЛІЦІЯ УКРАЇНИ · м. КИЇВ</div>
-              <h2>Поліцейський рапорт № 404/11</h2>
-            </div>
-            <span class="police-closed-stamp">ПЕРЕВІРКУ ЗАКРИТО</span>
-          </div>
-
-          <div class="police-meta-grid">
-            <div class="police-meta-item">
-              <span>Особа</span>
-              <strong>Кравчук Соломія Ігорівна</strong>
-            </div>
-            <div class="police-meta-item">
-              <span>Дата народження</span>
-              <strong>27.03.1994 (31 рік)</strong>
-            </div>
-            <div class="police-meta-item">
-              <span>Зріст (за паспортом)</span>
-              <strong>164 см</strong>
-            </div>
-            <div class="police-meta-item">
-              <span>Транспорт / адреса</span>
-              <strong>Без авто · ЖК «Берковецький Двір», кв. 404</strong>
-            </div>
-          </div>
-
-          <div class="police-facts-block">
-            <div class="police-facts-label">ПІДСТАВИ ДЛЯ ЗАКРИТТЯ ПЕРЕВІРКИ (15 ЛИСТОПАДА):</div>
-            <ul>
-              <li><strong>00:42</strong> — камера під’їзду зафіксувала жінку в червоному пальті Соломії з дорожньою валізою, яка сіла в таксі в напрямку залізничного вокзалу.</li>
-              <li><strong>01:18</strong> — з банківської картки Соломії оплачено квиток на потяг «Київ — Варшава» (безконтактна оплата NFC через смартфон, PIN-код не вводився).</li>
-              <li><strong>01:22</strong> — головній редакторці Олені Савченко з основного номера Соломії надійшло SMS: <em>«Олено, я не витримала тиску. Купила квиток на Варшаву. Не шукай мене.»</em> Після цього основний телефон вимкнувся.</li>
-            </ul>
-          </div>
-
-          <div class="police-verdict-line">
-            <strong>Висновок слідчого:</strong> ознак кримінального правопорушення не встановлено. Справу закрито за 48 годин як добровільний від’їзд за кордон.
-          </div>
-        </div>
-
-        <p class="prologue-report-note">
-          💡 Цей рапорт і записка з коробки вже збережені у твоєму Блокноті (кнопка <strong>🔎</strong> вгорі) — ти зможеш перечитати їх у будь-який момент.
-        </p>
-
-        <div class="prologue-actions">
-          <button id="prologue-back-intro" class="btn btn-secondary" type="button">
-            ← Назад до посилки
-          </button>
-          <button id="start-case-btn" class="btn btn-primary btn-lg js-enter-apartment" type="button">
-            🗺️ Відкрити карту справи № 404
-          </button>
         </div>
       </div>
     </div>
@@ -168,7 +103,7 @@
           🗺️ <span class="hide-sm">Карта</span>
         </button>
         <button id="evidence-pill-btn" class="pill-btn" type="button" title="Перейти до зібраних доказів">
-          🔎 <span id="evidence-count">2</span><span class="muted"> / <span id="evidence-total">26</span></span>
+          🔎 <span id="evidence-count">1</span><span class="muted"> / <span id="evidence-total">26</span></span>
         </button>
         <button id="board-pill-btn" class="pill-btn" type="button" title="Відкрити Дошку зв’язків і Фінальний вердикт">
           🧵 <span class="hide-sm">Дошка</span><span id="board-pill-count" class="muted hide-sm">0/8</span>
@@ -226,7 +161,7 @@
               <div class="placeholder-icon">🔦</div>
               <h3>Оглянь кімнату</h3>
               <p>Оглянь квартиру очима детектива: уважно досліджуй кімнати на фото, шукаючи деталі, які залишилися після тієї ночі.</p>
-              <div class="mini-tip">Рапорт поліції № 404/11 та записка з коробки вже у твоєму Блокноті (🔎 вгорі). Якщо застрягнеш у кімнаті — скористайся кнопкою «🔦 Ліхтарик».</div>
+              <div class="mini-tip">Записка з анонімної коробки вже у твоєму Блокноті (🔎 вгорі). Якщо застрягнеш у кімнаті — скористайся кнопкою «🔦 Ліхтарик».</div>
             </div>
           </aside>
         </div>
@@ -439,9 +374,6 @@
             <h2>Офіс детектива</h2>
           </div>
           <div class="interrogation-header-actions">
-            <button id="office-open-phone-btn" class="btn btn-primary btn-sm" type="button">
-              📱 Взяти резервний iPhone
-            </button>
             <button class="btn btn-secondary btn-sm js-back-to-map" type="button">
               ← 🗺️ На карту Києва
             </button>
@@ -451,10 +383,9 @@
         <div class="apartment-layout office-layout">
           <div class="scene-stage">
             <div class="scene-image-wrap office-scene-wrap" id="office-scene-wrap">
-              <img src="assets/room-office.svg" alt="Нічний офіс детектива: стіл із коробкою, резервним iPhone, рапортом поліції та дошкою розслідування" class="scene-img" />
-              <div id="office-hotspots-layer" class="office-hotspots-layer"></div>
+              <img src="assets/room-office.jpg" alt="Нічний офіс детектива" class="scene-img" />
             </div>
-            <div id="office-quick-bar" class="office-quick-bar" aria-label="Предмети на робочому столі"></div>
+            <div id="office-feedback" class="scene-feedback" aria-live="polite"></div>
           </div>
 
           <aside id="office-inspector" class="inspector-card office-inspector"></aside>
@@ -650,8 +581,11 @@
             <button id="go-verdict-btn" class="btn btn-primary btn-sm" type="button">
               ⚖️ Висунути звинувачення
             </button>
+            <button id="notebook-back-btn" class="btn btn-secondary btn-sm" type="button">
+              ← 🕵️ До офісу
+            </button>
             <button class="btn btn-secondary btn-sm js-back-to-map" type="button">
-              ← 🗺️ На карту Києва
+              🗺️ На карту Києва
             </button>
           </div>
         </div>
@@ -779,7 +713,7 @@
   <!-- СПОВІЩЕННЯ ПРО НОВИЙ ДОКАЗ (TOAST) -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script src="data.js?v=42"></script>
-  <script src="app.js?v=42"></script>
+  <script src="data.js?v=46"></script>
+  <script src="app.js?v=46"></script>
 </body>
 </html>
