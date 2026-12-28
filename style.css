@@ -1453,20 +1453,52 @@ button {
   flex: 1;
 }
 
-/* iMessage List & Thread */
+/* iMessage List & Thread (Автентичний iOS Dark Mode) */
+.imsg-list-header {
+  padding: 6px 14px 10px;
+  background: #000;
+}
+
+.imsg-top-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.imsg-large-title {
+  font-size: 1.55rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #fff;
+  margin-bottom: 10px;
+}
+
+.imsg-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: #1c1c1e;
+  color: #8e8e93;
+  font-size: 0.82rem;
+}
+
 .chat-list {
   display: flex;
   flex-direction: column;
+  padding: 0 12px 12px;
 }
 
 .chat-row {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 11px 4px;
+  gap: 10px;
+  padding: 10px 2px;
   border-bottom: 0.5px solid rgba(255, 255, 255, 0.12);
   text-align: left;
-  transition: background 0.15s ease;
+  transition: background 0.14s ease;
 }
 
 .chat-row:hover {
@@ -1474,17 +1506,17 @@ button {
 }
 
 .chat-avatar {
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
   object-fit: cover;
   flex-shrink: 0;
-  background: linear-gradient(145deg, #48484a, #2c2c2e);
+  background: linear-gradient(155deg, #636366, #3a3a3c);
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  font-size: 0.85rem;
+  font-size: 0.88rem;
   color: #fff;
 }
 
@@ -1492,17 +1524,19 @@ button {
 .chat-row-top {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: baseline;
   gap: 6px;
 }
-.chat-row-name { font-weight: 600; font-size: 0.88rem; color: #fff; }
-.chat-row-time { font-size: 0.7rem; color: #8e8e93; flex-shrink: 0; }
+.chat-row-name { font-weight: 600; font-size: 0.9rem; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-row-time { font-size: 0.72rem; color: #8e8e93; flex-shrink: 0; }
 .chat-row-preview {
-  font-size: 0.77rem;
+  font-size: 0.78rem;
   color: #8e8e93;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.32;
   margin-top: 2px;
 }
 
@@ -1514,97 +1548,274 @@ button {
   flex-shrink: 0;
 }
 
-.chat-unread-dot.done {
-  background: #30d158;
+.chat-unread-dot.read {
+  background: transparent;
+}
+
+/* Шапка відкритого чату iMessage з аватаркою по центру */
+.imsg-thread-nav {
+  position: sticky;
+  top: 0;
+  z-index: 9;
+  display: grid;
+  grid-template-columns: 64px 1fr 64px;
+  align-items: center;
+  padding: 6px 12px 8px;
+  background: rgba(24, 24, 26, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 0.5px solid rgba(255, 255, 255, 0.14);
+}
+
+.imsg-contact-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.imsg-mini-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: linear-gradient(155deg, #636366, #3a3a3c);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.imsg-contact-name {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #f2f2f7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.imsg-save-pill {
+  justify-self: end;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 99px;
+  background: rgba(10, 132, 255, 0.18);
+  color: #64b5ff;
+  white-space: nowrap;
+}
+
+.imsg-save-pill.saved {
+  background: rgba(48, 209, 88, 0.18);
+  color: #63e688;
+}
+
+.imsg-thread-body {
+  padding: 10px 12px 14px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.imsg-date-sep {
+  text-align: center;
+  font-size: 0.67rem;
+  font-weight: 600;
+  color: #8e8e93;
+  margin: 12px 0 8px;
+}
+
+.imsg-date-sep:first-child {
+  margin-top: 2px;
 }
 
 .chat-thread {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-bottom: 14px;
+  gap: 3px;
 }
 
 .bubble {
-  max-width: 86%;
-  padding: 9px 13px;
+  max-width: 78%;
+  padding: 8px 12px;
   border-radius: 18px;
-  font-size: 0.83rem;
-  line-height: 1.42;
+  font-size: 0.84rem;
+  line-height: 1.38;
   position: relative;
+  word-wrap: break-word;
+}
+
+.bubble.gap-top {
+  margin-top: 8px;
 }
 
 .bubble.them {
   align-self: flex-start;
   background: #262629;
   color: #f2f2f7;
-  border-bottom-left-radius: 5px;
 }
 
 .bubble.me {
   align-self: flex-end;
   background: #0a84ff;
   color: #ffffff;
+}
+
+/* Фірмовий вигнутий хвостик iMessage тільки на останній бульбашці серії */
+.bubble.them.has-tail {
+  border-bottom-left-radius: 5px;
+}
+.bubble.them.has-tail::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  bottom: 0;
+  width: 12px;
+  height: 14px;
+  background: #262629;
+  border-bottom-right-radius: 12px;
+  z-index: 0;
+}
+.bubble.them.has-tail::after {
+  content: "";
+  position: absolute;
+  left: -9px;
+  bottom: 0;
+  width: 9px;
+  height: 15px;
+  background: #000000;
+  border-bottom-right-radius: 9px;
+  z-index: 1;
+}
+
+.bubble.me.has-tail {
   border-bottom-right-radius: 5px;
 }
+.bubble.me.has-tail::before {
+  content: "";
+  position: absolute;
+  right: -5px;
+  bottom: 0;
+  width: 12px;
+  height: 14px;
+  background: #0a84ff;
+  border-bottom-left-radius: 12px;
+  z-index: 0;
+}
+.bubble.me.has-tail::after {
+  content: "";
+  position: absolute;
+  right: -9px;
+  bottom: 0;
+  width: 9px;
+  height: 15px;
+  background: #000000;
+  border-bottom-left-radius: 9px;
+  z-index: 1;
+}
 
-.bubble.system {
-  align-self: stretch;
-  max-width: 100%;
-  background: rgba(255, 69, 58, 0.14);
-  border: 1px dashed rgba(255, 69, 58, 0.55);
-  color: #ffd7d7;
+.imsg-receipt {
+  align-self: flex-end;
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: #8e8e93;
+  margin-top: 3px;
+  padding-right: 4px;
+}
+
+/* Прикріплена виписка зі справи (відокремлена від живих бульбашок iMessage) */
+.imsg-police-attach {
+  margin-top: 14px;
+  padding: 10px 12px;
   border-radius: 14px;
+  background: rgba(255, 69, 58, 0.11);
+  border: 0.5px solid rgba(255, 69, 58, 0.45);
+  color: #ffdede;
+  font-size: 0.79rem;
+  line-height: 1.45;
 }
 
-.bubble-time {
+.imsg-police-attach strong {
   display: block;
-  font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
-  font-size: 0.64rem;
-  color: rgba(255, 255, 255, 0.62);
-  margin-bottom: 3px;
+  font-size: 0.66rem;
+  font-family: var(--font-mono);
+  color: #ff8a80;
+  margin-bottom: 4px;
 }
 
+/* Нижня фіксована панель введення iMessage */
 .ios-input-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 8;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px 4px;
-  margin-top: 10px;
+  padding: 8px 12px 10px;
+  background: rgba(16, 16, 18, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   border-top: 0.5px solid rgba(255, 255, 255, 0.1);
+}
+
+.ios-plus-circle {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #2c2c2e;
+  color: #8e8e93;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  line-height: 1;
+  flex-shrink: 0;
 }
 
 .ios-input-pill {
   flex: 1;
-  padding: 7px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
   border-radius: 99px;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  background: #1c1c1e;
-  font-size: 0.74rem;
+  background: #000;
+  font-size: 0.78rem;
   color: #636366;
 }
 
-/* Аудіо-голосове повідомлення в iMessage */
+/* Аудіоповідомлення iMessage (iOS 18 стиль із вбудованою транскрипцією) */
+.bubble.voice-bubble {
+  max-width: 84%;
+  padding: 9px 11px;
+}
+
 .voice-msg {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  min-width: 220px;
+  gap: 6px;
+  min-width: 205px;
 }
 
 .voice-controls {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
 }
 
 .voice-play-btn {
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  background: #0a84ff;
-  color: #fff;
-  font-size: 0.85rem;
+  background: #ffffff;
+  color: #1c1c1e;
+  font-size: 0.76rem;
   font-weight: 800;
   display: flex;
   align-items: center;
@@ -1617,49 +1828,47 @@ button {
   display: flex;
   align-items: center;
   gap: 2.5px;
-  height: 26px;
+  height: 24px;
 }
 
 .voice-bar {
   flex: 1;
   border-radius: 2px;
-  background: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.34);
   transition: background 0.12s ease;
 }
 
 .voice-bar.played {
-  background: #30d158;
+  background: #ffffff;
 }
 
 .voice-dur {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  color: rgba(255, 255, 255, 0.72);
-  min-width: 32px;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.71rem;
+  color: rgba(255, 255, 255, 0.7);
+  min-width: 28px;
   text-align: right;
 }
 
 .voice-transcript-toggle {
   align-self: flex-start;
-  font-size: 0.73rem;
-  color: #64d2ff;
-  padding: 3px 8px;
-  border-radius: 8px;
-  background: rgba(10, 132, 255, 0.16);
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: #8e8e93;
+  padding: 2px 0;
 }
 
 .voice-transcript-toggle:hover {
-  background: rgba(10, 132, 255, 0.28);
+  color: #ffffff;
 }
 
 .voice-transcript-box {
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.36);
-  border-left: 2px solid #64d2ff;
-  font-size: 0.77rem;
-  color: #e8edf7;
-  font-style: italic;
+  padding-top: 6px;
+  border-top: 0.5px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.78rem;
+  color: #e5e5ea;
+  line-height: 1.4;
 }
 
 /* iOS Recents (Дзвінки) */

@@ -633,40 +633,43 @@
       stopVoicePlayback();
       screen.innerHTML = `
         <div class="ios-app-shell">
-          <div class="ios-navbar">
-            <button class="ios-back-link" id="p-back-home" type="button">‹ Екран</button>
-            <div class="ios-nav-title">Повідомлення</div>
-            <span class="ios-nav-spacer"></span>
-          </div>
-          <div class="ios-app-body">
-            <div class="chat-list">
-              ${DATA.phone.chats
-                .map((c) => {
-                  const last = c.messages[c.messages.length - 1];
-                  const previewText = last.voice ? `🎙️ Аудіоповідомлення (${last.voice.duration})` : last.text;
-                  const shortDate = last.from === "system" ? "15 лис" : last.time.split("·")[0].trim();
-                  const logged = c.evidenceId ? hasEvidence(c.evidenceId) : true;
-                  const hasVoice = c.messages.some((m) => Boolean(m.voice));
-                  return `
-                    <button class="chat-row" data-chat="${c.id}" type="button">
-                      ${c.evidenceId ? `<span class="chat-unread-dot ${logged ? "done" : ""}"></span>` : `<span style="width:9px;"></span>`}
-                      ${
-                        c.avatar
-                          ? `<img src="${c.avatar}" alt="${escapeHtml(c.name)}" class="chat-avatar" />`
-                          : `<div class="chat-avatar">${escapeHtml(c.initials || "?")}</div>`
-                      }
-                      <div class="chat-row-info">
-                        <div class="chat-row-top">
-                          <span class="chat-row-name">${escapeHtml(c.name)}${hasVoice ? " 🎙️" : ""}</span>
-                          <span class="chat-row-time">${escapeHtml(shortDate)} ›</span>
-                        </div>
-                        <div class="chat-row-preview">${escapeHtml(previewText)}</div>
-                      </div>
-                    </button>
-                  `;
-                })
-                .join("")}
+          <div class="imsg-list-header">
+            <div class="imsg-top-bar">
+              <button class="ios-back-link" id="p-back-home" type="button">‹ Екран</button>
+              <span style="color:#0a84ff; font-size:0.95rem; opacity:0.7;" aria-hidden="true">✎</span>
             </div>
+            <div class="imsg-large-title">Повідомлення</div>
+            <div class="imsg-search-bar" aria-hidden="true">
+              <span>🔍</span><span>Пошук</span>
+            </div>
+          </div>
+          <div class="chat-list">
+            ${DATA.phone.chats
+              .map((c) => {
+                const realMsgs = c.messages.filter((m) => m.from !== "system");
+                const last = realMsgs[realMsgs.length - 1] || c.messages[c.messages.length - 1];
+                const previewText = last.voice ? `Аудіоповідомлення (${last.voice.duration})` : last.text;
+                const shortDate = last.time.split("·")[0].trim();
+                const unread = c.evidenceId && !hasEvidence(c.evidenceId);
+                return `
+                  <button class="chat-row" data-chat="${c.id}" type="button">
+                    <span class="chat-unread-dot ${unread ? "" : "read"}"></span>
+                    ${
+                      c.avatar
+                        ? `<img src="${c.avatar}" alt="${escapeHtml(c.name)}" class="chat-avatar" />`
+                        : `<div class="chat-avatar">${escapeHtml(c.initials || "?")}</div>`
+                    }
+                    <div class="chat-row-info">
+                      <div class="chat-row-top">
+                        <span class="chat-row-name">${escapeHtml(c.name)}</span>
+                        <span class="chat-row-time">${escapeHtml(shortDate)} ›</span>
+                      </div>
+                      <div class="chat-row-preview">${escapeHtml(previewText)}</div>
+                    </div>
+                  </button>
+                `;
+              })
+              .join("")}
           </div>
         </div>
       `;
@@ -690,65 +693,107 @@
     }
 
     const isLogged = chat.evidenceId && hasEvidence(chat.evidenceId);
-    const barHeights = [34, 62, 48, 86, 70, 40, 92, 65, 50, 78, 95, 55, 42, 74, 60, 38, 82, 46];
+    const barHeights = [30, 58, 44, 86, 68, 38, 92, 64, 48, 78, 95, 52, 40, 74, 60, 36, 82, 44, 66, 34];
+
+    // Відокремлюємо реальні бульбашки iMessage від поліцейського витягу
+    const msgList = chat.messages.filter((m) => m.from !== "system");
+    const sysList = chat.messages.filter((m) => m.from === "system");
+
+    let lastDateKey = "";
+    let threadHtml = "";
+
+    msgList.forEach((m, idx) => {
+      const datePart = m.time.split("·")[0].trim();
+      const timePart = m.time.split("·")[1] ? m.time.split("·")[1].trim() : "";
+      const prev = msgList[idx - 1];
+      const next = msgList[idx + 1];
+
+      // Центрований заголовок дати/часу при зміні дня або великому проміжку
+      if (datePart !== lastDateKey) {
+        threadHtml += `<div class="imsg-date-sep">${escapeHtml(datePart)}${timePart ? " о " + escapeHtml(timePart) : ""}</div>`;
+        lastDateKey = datePart;
+      }
+
+      const prevSameDate = prev && prev.time.split("·")[0].trim() === datePart;
+      const nextSameDate = next && next.time.split("·")[0].trim() === datePart;
+      const startsGroup = !prev || prev.from !== m.from || !prevSameDate;
+      const endsGroup = !next || next.from !== m.from || !nextSameDate;
+      const gapCls = startsGroup && idx > 0 && prevSameDate ? " gap-top" : "";
+      const tailCls = endsGroup ? " has-tail" : "";
+
+      if (m.voice) {
+        const vid = `${chat.id}_v_${idx}`;
+        const showTr = Boolean(state.openTranscripts[vid]);
+        const isPlayingThis = activeVoiceSrc === m.voice.src && activeVoiceAudio && !activeVoiceAudio.paused;
+        threadHtml += `
+          <div class="bubble ${m.from} voice-bubble${gapCls}${tailCls}">
+            <div class="voice-msg" data-voice-wrap="${vid}" data-src="${m.voice.src}">
+              <div class="voice-controls">
+                <button class="voice-play-btn" data-play-voice="${vid}" type="button" aria-label="Прослухати аудіо">
+                  ${isPlayingThis ? "⏸" : "▶"}
+                </button>
+                <div class="voice-wave" id="wave_${vid}">
+                  ${barHeights.map((h) => `<span class="voice-bar" style="height:${h}%"></span>`).join("")}
+                </div>
+                <span class="voice-dur" id="dur_${vid}">${escapeHtml(m.voice.duration)}</span>
+              </div>
+              <button class="voice-transcript-toggle" data-toggle-tr="${vid}" type="button">
+                ${showTr ? "Сховати транскрипцію" : "Показати транскрипцію"}
+              </button>
+              ${showTr ? `<div class="voice-transcript-box">${escapeHtml(m.voice.transcript)}</div>` : ""}
+            </div>
+          </div>
+        `;
+      } else {
+        threadHtml += `<div class="bubble ${m.from}${gapCls}${tailCls}">${escapeHtml(m.text)}</div>`;
+      }
+
+      // Підпис «Прочитано» під останнім надісланим Соломією повідомленням
+      if (idx === msgList.length - 1 && m.from === "me") {
+        threadHtml += `<div class="imsg-receipt">Прочитано ${escapeHtml(timePart)}</div>`;
+      }
+    });
+
+    const sysHtml = sysList
+      .map(
+        (s) => `
+        <div class="imsg-police-attach">
+          <strong>${escapeHtml(s.time)}</strong>
+          <div>${escapeHtml(s.text)}</div>
+        </div>
+      `
+      )
+      .join("");
 
     screen.innerHTML = `
       <div class="ios-app-shell">
-        <div class="ios-navbar">
+        <div class="imsg-thread-nav">
           <button class="ios-back-link" id="p-back-chats" type="button">‹ Чати</button>
-          <div class="ios-nav-title">${escapeHtml(chat.name)}</div>
-          <span class="ios-nav-spacer"></span>
-        </div>
-        <div class="ios-app-body">
-          <div style="text-align:center; font-size:0.7rem; color:#8e8e93; margin-bottom:10px;">iMessage · ${escapeHtml(chat.subtitle)}</div>
-          <div class="chat-thread">
-            ${chat.messages
-              .map((m, idx) => {
-                if (m.voice) {
-                  const vid = `${chat.id}_v_${idx}`;
-                  const showTr = Boolean(state.openTranscripts[vid]);
-                  const isPlayingThis = activeVoiceSrc === m.voice.src && activeVoiceAudio && !activeVoiceAudio.paused;
-                  return `
-                    <div class="bubble ${m.from}">
-                      <span class="bubble-time">${escapeHtml(m.time)} · 🎙️ Аудіо</span>
-                      <div class="voice-msg" data-voice-wrap="${vid}" data-src="${m.voice.src}">
-                        <div class="voice-controls">
-                          <button class="voice-play-btn" data-play-voice="${vid}" type="button" aria-label="Прослухати голосове">
-                            ${isPlayingThis ? "⏸" : "▶"}
-                          </button>
-                          <div class="voice-wave" id="wave_${vid}">
-                            ${barHeights.map((h) => `<span class="voice-bar" style="height:${h}%"></span>`).join("")}
-                          </div>
-                          <span class="voice-dur" id="dur_${vid}">${escapeHtml(m.voice.duration)}</span>
-                        </div>
-                        <button class="voice-transcript-toggle" data-toggle-tr="${vid}" type="button">
-                          ${showTr ? "▲ Сховати розшифровку" : "📝 Показати розшифровку"}
-                        </button>
-                        ${showTr ? `<div class="voice-transcript-box">${escapeHtml(m.voice.transcript)}</div>` : ""}
-                      </div>
-                    </div>
-                  `;
-                }
-                return `
-                  <div class="bubble ${m.from}">
-                    <span class="bubble-time">${escapeHtml(m.time)}</span>
-                    ${escapeHtml(m.text)}
-                  </div>
-                `;
-              })
-              .join("")}
+          <div class="imsg-contact-center">
+            ${
+              chat.avatar
+                ? `<img src="${chat.avatar}" alt="${escapeHtml(chat.name)}" class="imsg-mini-avatar" />`
+                : `<div class="imsg-mini-avatar">${escapeHtml(chat.initials || "?")}</div>`
+            }
+            <div class="imsg-contact-name">${escapeHtml(chat.name)} ›</div>
           </div>
           ${
             chat.evidenceId
-              ? `<button id="log-chat-ev" class="btn btn-amber btn-sm ${isLogged ? "logged" : ""}" style="width:100%;" type="button">
-                  ${isLogged ? "✓ Зафіксовано в доказах" : `📌 ${escapeHtml(chat.evidenceBtnLabel)}`}
-                </button>`
-              : ""
+              ? `<button id="log-chat-ev" class="imsg-save-pill ${isLogged ? "saved" : ""}" type="button" title="Зберегти листування у докази">${isLogged ? "✓ У справі" : "📌 Доказ"}</button>`
+              : `<span></span>`
           }
-          <div class="ios-input-bar" aria-hidden="true">
-            <span style="color:#8e8e93; font-size:1.1rem;">＋</span>
-            <div class="ios-input-pill">iMessage · Режим перегляду</div>
-            <span style="color:#8e8e93; font-size:0.9rem;">🎙️</span>
+        </div>
+
+        <div class="imsg-thread-body">
+          <div class="chat-thread">${threadHtml}</div>
+          ${sysHtml}
+        </div>
+
+        <div class="ios-input-bar" aria-hidden="true">
+          <span class="ios-plus-circle">+</span>
+          <div class="ios-input-pill">
+            <span>iMessage</span>
+            <span style="opacity:0.65;">🎙️</span>
           </div>
         </div>
       </div>
