@@ -114,26 +114,32 @@
             <span class="eyebrow">ОГЛЯД МІСЦЯ ПОДІЇ · ЖК «БЕРКОВЕЦЬКИЙ ДВІР», 4-Й ПОВЕРХ</span>
             <h2>Квартира № 404</h2>
           </div>
-          <div class="zone-counter">
-            Оглянуто зон: <strong id="zones-found-count">0 / 6</strong>
+          <div class="zone-counter-bar">
+            <div class="zone-counter">
+              Знайдено зачіпок: <strong id="zones-found-count">0 / 6</strong>
+            </div>
+            <button id="flashlight-btn" class="btn btn-secondary btn-sm" type="button" title="Коротко підблиснути неперевірені місця на 2 секунди">
+              🔦 Ліхтарик
+            </button>
           </div>
         </div>
 
         <div class="apartment-layout">
           <div class="scene-stage">
-            <div class="scene-image-wrap">
+            <div class="scene-image-wrap" id="apartment-scene-wrap">
               <img src="assets/apartment-scene.jpg" alt="Інтер’єр квартири № 404 вночі" class="scene-img" />
               <div id="hotspots-layer" class="hotspots-layer"></div>
             </div>
-            <div id="zone-quick-bar" class="zone-quick-bar" aria-label="Швидкий вибір зон квартири"></div>
+            <div id="scene-feedback" class="scene-feedback" aria-live="polite"></div>
+            <div id="zone-quick-bar" class="zone-quick-bar" aria-label="Знайдені зони квартири"></div>
           </div>
 
           <aside id="zone-inspector" class="inspector-card">
             <div class="inspector-placeholder">
               <div class="placeholder-icon">🔦</div>
               <h3>Оглянь кімнату</h3>
-              <p>Натискай на підсвічені точки на фото квартири або на кнопки під ним, щоб дослідити стіл, ноутбук, келихи, диван та передпокій.</p>
-              <div class="mini-tip">Усі знайдені зачіпки автоматично потрапляють у твій Блокнот, на Дошку зв’язків і в Допити.</div>
+              <p>Досліджуй квартиру очима детектива: натискай прямо на предмети інтер’єру на фото — папери, техніку, меблі, двері та передпокій.</p>
+              <div class="mini-tip">Знайдені докази з’являться в картках під фото, у Блокноті та на Дошці зв’язків. Якщо застрягнеш — скористайся кнопкою «🔦 Ліхтарик».</div>
             </div>
           </aside>
         </div>

@@ -371,26 +371,45 @@
     layer.innerHTML = "";
     quickBar.innerHTML = "";
 
-    DATA.apartmentHotspots.forEach((zone, idx) => {
+    const flashBtn = document.getElementById("flashlight-btn");
+    if (flashBtn) {
+      const allFound = state.inspectedZones.length >= DATA.apartmentHotspots.length;
+      flashBtn.classList.toggle("hidden", allFound);
+    }
+
+    DATA.apartmentHotspots.forEach((zone) => {
       const found = state.inspectedZones.includes(zone.id);
       const selected = state.selectedZone === zone.id;
 
-      const pin = document.createElement("button");
-      pin.type = "button";
-      pin.className = `hotspot-pin${found ? " found" : ""}${selected ? " selected" : ""}`;
-      pin.style.left = `${zone.x}%`;
-      pin.style.top = `${zone.y}%`;
-      pin.title = zone.label;
-      pin.textContent = found ? "✓" : String(idx + 1);
-      pin.addEventListener("click", () => inspectZone(zone.id));
-      layer.appendChild(pin);
+      // Показуємо тихий маркер ✓ ЛИШЕ для вже знайдених точок (ніяких цифр-підказок!)
+      if (found) {
+        const pin = document.createElement("button");
+        pin.type = "button";
+        pin.className = `hotspot-pin found${selected ? " selected" : ""}`;
+        pin.style.left = `${zone.x}%`;
+        pin.style.top = `${zone.y}%`;
+        pin.title = zone.label;
+        pin.textContent = "✓";
+        pin.addEventListener("click", (e) => {
+          e.stopPropagation();
+          inspectZone(zone.id);
+        });
+        layer.appendChild(pin);
+      }
 
-      const chip = document.createElement("button");
-      chip.type = "button";
-      chip.className = `zone-chip${found ? " found" : ""}${selected ? " active" : ""}`;
-      chip.innerHTML = `<span>${idx + 1}. ${escapeHtml(zone.shortLabel)}</span><span class="zone-status">${found ? "✓" : "•"}</span>`;
-      chip.addEventListener("click", () => inspectZone(zone.id));
-      quickBar.appendChild(chip);
+      if (found) {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = `zone-chip found${selected ? " active" : ""}`;
+        chip.innerHTML = `<span>${escapeHtml(zone.shortLabel)}</span><span class="zone-status">✓</span>`;
+        chip.addEventListener("click", () => inspectZone(zone.id));
+        quickBar.appendChild(chip);
+      } else {
+        const chip = document.createElement("div");
+        chip.className = "zone-chip locked-chip";
+        chip.innerHTML = `<span>???</span><span class="zone-status">•</span>`;
+        quickBar.appendChild(chip);
+      }
     });
 
     const inspector = document.getElementById("zone-inspector");
@@ -399,8 +418,8 @@
         <div class="inspector-placeholder">
           <div class="placeholder-icon">🔦</div>
           <h3>Оглянь кімнату</h3>
-          <p>Натискай на підсвічені точки на фото квартири або на кнопки під ним, щоб дослідити стіл, ноутбук, келихи, диван та передпокій.</p>
-          <div class="mini-tip">Усі знайдені зачіпки автоматично потрапляють у твій Блокнот, на Дошку зв’язків і в Допити.</div>
+          <p>Досліджуй квартиру очима детектива: натискай прямо на предмети інтер’єру на фото — папери, техніку, меблі, двері та передпокій.</p>
+          <div class="mini-tip">Знайдені докази з’являться в картках під фото, у Блокноті та на Дошці зв’язків. Якщо застрягнеш — скористайся кнопкою «🔦 Ліхтарик».</div>
         </div>
       `;
       return;
@@ -422,6 +441,55 @@
 
     inspector.querySelector("#zone-artifact-zoom").addEventListener("click", () => {
       openLightboxHtml(zone.artifactHtml, zone.label);
+    });
+  }
+
+  function handleSceneClick(e) {
+    const wrap = document.getElementById("apartment-scene-wrap");
+    const rect = wrap.getBoundingClientRect();
+    const xPct = ((e.clientX - rect.left) / rect.width) * 100;
+    const yPct = ((e.clientY - rect.top) / rect.height) * 100;
+
+    // Сортуємо за пріоритетом, щоб келихи перекривали диван у точці дотику
+    const matches = DATA.apartmentHotspots
+      .filter((z) => z.hitBox && xPct >= z.hitBox.x1 && xPct <= z.hitBox.x2 && yPct >= z.hitBox.y1 && yPct <= z.hitBox.y2)
+      .sort((a, b) => (b.priority || 0) - (a.priority || 0));
+
+    const fb = document.getElementById("scene-feedback");
+    if (matches.length > 0) {
+      if (fb) fb.textContent = "";
+      inspectZone(matches[0].id);
+    } else {
+      SFX.forensicMiss();
+      const ripple = document.createElement("div");
+      ripple.className = "scene-search-ripple";
+      ripple.style.left = `${xPct}%`;
+      ripple.style.top = `${yPct}%`;
+      wrap.appendChild(ripple);
+      setTimeout(() => ripple.remove(), 750);
+      if (fb) {
+        const phrases = [
+          "Тут нічого підозрілого. Придивися до робочого столу, дивана, столика або передпокою.",
+          "Порожньо — спробуй оглянути предмети, документи чи вхідну зону.",
+          "Слідів тут немає. Перевір інші частини кімнати."
+        ];
+        fb.textContent = phrases[Math.floor(Math.random() * phrases.length)];
+      }
+    }
+  }
+
+  function triggerFlashlightScan() {
+    const layer = document.getElementById("hotspots-layer");
+    const remaining = DATA.apartmentHotspots.filter((z) => !state.inspectedZones.includes(z.id));
+    if (!remaining.length) return;
+    SFX.pinKey();
+    remaining.forEach((z) => {
+      const glint = document.createElement("div");
+      glint.className = "flashlight-glint";
+      glint.style.left = `${z.x}%`;
+      glint.style.top = `${z.y}%`;
+      layer.appendChild(glint);
+      setTimeout(() => glint.remove(), 2250);
     });
   }
 
@@ -1963,6 +2031,8 @@
       switchSubtab("verdict");
     });
 
+    document.getElementById("apartment-scene-wrap").addEventListener("click", handleSceneClick);
+    document.getElementById("flashlight-btn").addEventListener("click", triggerFlashlightScan);
     document.getElementById("hint-btn").addEventListener("click", openHintModal);
     document.getElementById("sfx-btn").addEventListener("click", toggleSfx);
     document.getElementById("sound-btn").addEventListener("click", toggleRainSound);
