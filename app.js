@@ -4855,7 +4855,7 @@
         <div class="ev-toolbar-controls">
           <div class="ev-search-wrap">
             <span class="ev-search-ico" aria-hidden="true">🔎</span>
-            <input id="evidence-search" class="ev-search-input" type="search" placeholder="Пошук: час, ім’я, код (напр. S-4827)..." autocomplete="off" />
+            <input id="evidence-search" class="ev-search-input" type="search" placeholder="Пошук: час, ім’я, місце, код..." autocomplete="off" />
             <button id="evidence-search-clear" class="ev-search-clear hidden" type="button" aria-label="Очистити пошук">✕</button>
           </div>
           <button id="ev-expand-all-btn" class="ev-toggle-all-btn" type="button">▾ Усі описи</button>
@@ -5080,8 +5080,8 @@
     const nightTimelineHtml = DATA.timeline
       .map((item) => {
         const unlocked =
-          item.requires.some((id) => hasEvidence(id)) ||
-          (item.requiresBreak && state.brokenConfrontations[item.requiresBreak]);
+          item.requires.some((id) => hasEvidence(id)) &&
+          (!item.requiresBreak || Boolean(state.brokenConfrontations[item.requiresBreak]));
         return `
           <div class="timeline-node ${unlocked ? (item.alert ? "alert" : "") : "locked"}">
             <div class="timeline-time">${escapeHtml(item.time)}</div>
