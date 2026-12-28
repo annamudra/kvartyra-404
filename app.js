@@ -229,6 +229,8 @@
       activeVoiceAudio = null;
       activeVoiceSrc = null;
     }
+    const di = document.getElementById("dynamic-island");
+    if (di) di.classList.remove("playing");
   }
 
   // ---------- ДОКАЗИ ТА TOAST ----------
@@ -508,10 +510,20 @@
   }
 
   // ==========================================================================
-  // ВКЛАДКА 2: ВІРТУАЛЬНИЙ СМАРТФОН + СПРАВЖНІ ГОЛОСОВІ
+  // ВКЛАДКА 2: РЕАЛІСТИЧНИЙ iPHONE (iOS DARK MODE + DYNAMIC ISLAND)
   // ==========================================================================
+  const IOS_ICONS = {
+    messages: `<svg viewBox="0 0 32 32" width="32" height="32" fill="#fff"><path d="M16 5.5C9.9 5.5 5 9.6 5 14.7c0 2.8 1.5 5.4 3.9 7.1-.2 1.7-1.1 3.3-2 4.3-.2.2 0 .5.3.5 2-.1 4.2-.8 5.7-1.8 1 .2 2 .4 3.1.4 6.1 0 11-4.1 11-9.2S22.1 5.5 16 5.5Z"/></svg>`,
+    photos: `<svg viewBox="0 0 36 36" width="36" height="36"><rect x="15.5" y="4" width="5" height="12" rx="2.5" fill="#ff9f0a"/><rect x="15.5" y="20" width="5" height="12" rx="2.5" fill="#5e5ce6"/><rect x="4" y="15.5" width="12" height="5" rx="2.5" fill="#30d158"/><rect x="20" y="15.5" width="12" height="5" rx="2.5" fill="#ff375f"/><rect x="15.5" y="4" width="5" height="12" rx="2.5" fill="#ff453a" transform="rotate(45 18 18)" opacity="0.88"/><rect x="15.5" y="4" width="5" height="12" rx="2.5" fill="#ffd60a" transform="rotate(-45 18 18)" opacity="0.88"/><rect x="15.5" y="4" width="5" height="12" rx="2.5" fill="#32ade6" transform="rotate(135 18 18)" opacity="0.88"/><rect x="15.5" y="4" width="5" height="12" rx="2.5" fill="#bf5af2" transform="rotate(-135 18 18)" opacity="0.88"/></svg>`,
+    notes: `<div class="ios-notes-top"></div><div class="ios-notes-lines"><span></span><span></span><span></span></div>`,
+    home: `<svg viewBox="0 0 32 32" width="30" height="30" fill="#fff"><path d="M16 5.5 5.5 14.2a1 1 0 0 0 .6 1.8H8v9a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 24 25v-9h1.9a1 1 0 0 0 .6-1.8L16 5.5Zm0 6.7 4.5 3.8V23h-9v-7l4.5-3.8Z"/></svg>`,
+    phone: `<svg viewBox="0 0 32 32" width="28" height="28" fill="#fff"><path d="M10.7 6.8c.5-.4 1.3-.3 1.7.2l2.3 3c.4.5.3 1.2-.1 1.7l-1.5 1.3c-.3.3-.4.8-.2 1.2 1 2 2.9 3.9 4.9 4.9.4.2.9.1 1.2-.2l1.3-1.5c.5-.4 1.2-.5 1.7-.1l3 2.3c.5.4.6 1.2.2 1.7l-1.2 1.6c-.9 1.2-2.4 1.7-3.9 1.3-5.2-1.4-10.7-6.9-12.1-12.1-.4-1.5.1-3 1.3-3.9l1.4-1.4Z"/></svg>`
+  };
+
   function renderPhone() {
     const screen = document.getElementById("phone-screen");
+    const device = document.querySelector(".phone-device");
+    if (device) device.classList.toggle("is-home", state.phoneView === "home");
 
     if (state.phoneView === "home") {
       stopVoicePlayback();
@@ -521,39 +533,72 @@
       const smartDone = hasEvidence("ev_smart_speaker");
 
       screen.innerHTML = `
-        <div class="phone-wallpaper-head">
-          <div class="phone-clock">21:42</div>
-          <div class="phone-date">Резервний iPhone · Соломія Кравчук</div>
-        </div>
-        <div class="phone-app-grid">
-          <button class="phone-app-tile" data-app="chats" type="button">
-            <span class="app-dot${chatLeft === 0 ? " done" : ""}">${chatLeft === 0 ? "✓" : chatLeft}</span>
-            <span class="phone-app-icon">💬</span>
-            <span class="phone-app-name">Чати</span>
-            <span class="phone-app-sub">5 діалогів · 🎙️ 3</span>
-          </button>
-          <button class="phone-app-tile" data-app="gallery" type="button">
-            <span class="app-dot${galleryDone ? " done" : ""}">${galleryDone ? "✓" : "3"}</span>
-            <span class="phone-app-icon">🖼️</span>
-            <span class="phone-app-name">Галерея</span>
-            <span class="phone-app-sub">Документи й фото</span>
-          </button>
-          <button class="phone-app-tile" data-app="notes" type="button">
-            <span class="app-dot${vaultLeft === 0 ? " done" : ""}">${vaultLeft === 0 ? "✓" : `🔒${vaultLeft}`}</span>
-            <span class="phone-app-icon">🔐</span>
-            <span class="phone-app-name">Сейф нотаток</span>
-            <span class="phone-app-sub">Захищені файли</span>
-          </button>
-          <button class="phone-app-tile" data-app="smarthome" type="button">
-            <span class="app-dot${smartDone ? " done" : ""}">${smartDone ? "✓" : "!"}</span>
-            <span class="phone-app-icon">🎵</span>
-            <span class="phone-app-name">Розумний дім</span>
-            <span class="phone-app-sub">Wi-Fi та колонка</span>
-          </button>
-          <button class="phone-app-tile" data-app="calls" type="button" style="grid-column: 1 / -1; flex-direction: row; justify-content: center; padding: 14px;">
-            <span class="phone-app-icon" style="font-size:1.35rem;">📞</span>
-            <span class="phone-app-name">Журнал дзвінків (14–15 лис.)</span>
-          </button>
+        <div class="ios-home-view">
+          <div>
+            <div class="ios-weather-widget">
+              <div class="ios-widget-top">
+                <div>
+                  <div class="ios-widget-city">Київ</div>
+                  <div class="ios-widget-date">Четвер, 14 листопада · Резервний iPhone</div>
+                </div>
+                <div class="ios-widget-temp">4°</div>
+              </div>
+              <div class="ios-widget-foot">
+                <span>🌧️ Сильний дощ (20:30–00:10)</span>
+                <span>В: 6° · Н: 2°</span>
+              </div>
+            </div>
+
+            <div class="ios-app-grid">
+              <button class="ios-app-btn" data-app="chats" type="button">
+                <span class="ios-squircle app-messages">${IOS_ICONS.messages}</span>
+                <span class="ios-badge${chatLeft === 0 ? " done" : ""}">${chatLeft === 0 ? "✓" : chatLeft}</span>
+                <span class="ios-app-label">Повідомл.</span>
+              </button>
+
+              <button class="ios-app-btn" data-app="gallery" type="button">
+                <span class="ios-squircle app-photos">${IOS_ICONS.photos}</span>
+                <span class="ios-badge${galleryDone ? " done" : ""}">${galleryDone ? "✓" : "3"}</span>
+                <span class="ios-app-label">Фото</span>
+              </button>
+
+              <button class="ios-app-btn" data-app="notes" type="button">
+                <span class="ios-squircle app-notes">${IOS_ICONS.notes}</span>
+                <span class="ios-badge${vaultLeft === 0 ? " done" : ""}">${vaultLeft === 0 ? "✓" : vaultLeft}</span>
+                <span class="ios-app-label">Нотатки</span>
+              </button>
+
+              <button class="ios-app-btn" data-app="smarthome" type="button">
+                <span class="ios-squircle app-home">${IOS_ICONS.home}</span>
+                <span class="ios-badge${smartDone ? " done" : ""}">${smartDone ? "✓" : "!"}</span>
+                <span class="ios-app-label">Дім</span>
+              </button>
+
+              <button class="ios-app-btn" data-app="calls" type="button">
+                <span class="ios-squircle app-phone">${IOS_ICONS.phone}</span>
+                <span class="ios-badge">3</span>
+                <span class="ios-app-label">Телефон</span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div class="ios-home-hint">Натисни смугу внизу, щоб повернутись на домашній екран</div>
+            <div class="ios-dock">
+              <button class="ios-app-btn" data-app="calls" type="button" aria-label="Телефон">
+                <span class="ios-squircle app-phone">${IOS_ICONS.phone}</span>
+              </button>
+              <button class="ios-app-btn" data-app="chats" type="button" aria-label="Повідомлення">
+                <span class="ios-squircle app-messages">${IOS_ICONS.messages}</span>
+              </button>
+              <button class="ios-app-btn" data-app="gallery" type="button" aria-label="Фото">
+                <span class="ios-squircle app-photos">${IOS_ICONS.photos}</span>
+              </button>
+              <button class="ios-app-btn" data-app="notes" type="button" aria-label="Нотатки">
+                <span class="ios-squircle app-notes">${IOS_ICONS.notes}</span>
+              </button>
+            </div>
+          </div>
         </div>
       `;
 
@@ -586,32 +631,41 @@
     if (!state.phoneSubId) {
       stopVoicePlayback();
       screen.innerHTML = `
-        <div class="phone-subhead">
-          <button class="phone-back-btn" id="p-back-home" type="button">← Назад</button>
-          <h4>Повідомлення</h4>
-        </div>
-        <div class="chat-list">
-          ${DATA.phone.chats
-            .map((c) => {
-              const last = c.messages[c.messages.length - 1];
-              const previewText = last.voice ? `🎙️ Голосове повідомлення (${last.voice.duration})` : last.text;
-              const logged = c.evidenceId ? hasEvidence(c.evidenceId) : true;
-              const hasVoice = c.messages.some((m) => Boolean(m.voice));
-              return `
-                <button class="chat-row" data-chat="${c.id}" type="button">
-                  ${
-                    c.avatar
-                      ? `<img src="${c.avatar}" alt="${escapeHtml(c.name)}" class="chat-avatar" />`
-                      : `<div class="chat-avatar">${escapeHtml(c.initials || "?")}</div>`
-                  }
-                  <div class="chat-row-info">
-                    <div class="chat-row-name">${escapeHtml(c.name)} ${hasVoice ? "🎙️" : ""} ${c.evidenceId && !logged ? "🟡" : c.evidenceId ? "✅" : ""}</div>
-                    <div class="chat-row-preview">${escapeHtml(previewText)}</div>
-                  </div>
-                </button>
-              `;
-            })
-            .join("")}
+        <div class="ios-app-shell">
+          <div class="ios-navbar">
+            <button class="ios-back-link" id="p-back-home" type="button">‹ Екран</button>
+            <div class="ios-nav-title">Повідомлення</div>
+            <span class="ios-nav-spacer"></span>
+          </div>
+          <div class="ios-app-body">
+            <div class="chat-list">
+              ${DATA.phone.chats
+                .map((c) => {
+                  const last = c.messages[c.messages.length - 1];
+                  const previewText = last.voice ? `🎙️ Аудіоповідомлення (${last.voice.duration})` : last.text;
+                  const logged = c.evidenceId ? hasEvidence(c.evidenceId) : true;
+                  const hasVoice = c.messages.some((m) => Boolean(m.voice));
+                  return `
+                    <button class="chat-row" data-chat="${c.id}" type="button">
+                      ${c.evidenceId ? `<span class="chat-unread-dot ${logged ? "done" : ""}"></span>` : `<span style="width:9px;"></span>`}
+                      ${
+                        c.avatar
+                          ? `<img src="${c.avatar}" alt="${escapeHtml(c.name)}" class="chat-avatar" />`
+                          : `<div class="chat-avatar">${escapeHtml(c.initials || "?")}</div>`
+                      }
+                      <div class="chat-row-info">
+                        <div class="chat-row-top">
+                          <span class="chat-row-name">${escapeHtml(c.name)}${hasVoice ? " 🎙️" : ""}</span>
+                          <span class="chat-row-time">${escapeHtml(last.time.split("·")[0].trim())} ›</span>
+                        </div>
+                        <div class="chat-row-preview">${escapeHtml(previewText)}</div>
+                      </div>
+                    </button>
+                  `;
+                })
+                .join("")}
+            </div>
+          </div>
         </div>
       `;
       screen.querySelector("#p-back-home").addEventListener("click", goPhoneHome);
@@ -637,57 +691,65 @@
     const barHeights = [34, 62, 48, 86, 70, 40, 92, 65, 50, 78, 95, 55, 42, 74, 60, 38, 82, 46];
 
     screen.innerHTML = `
-      <div class="phone-subhead">
-        <button class="phone-back-btn" id="p-back-chats" type="button">← Чати</button>
-        <div>
-          <h4>${escapeHtml(chat.name)}</h4>
-          <div style="font-size:0.72rem; color:var(--text-muted);">${escapeHtml(chat.subtitle)}</div>
+      <div class="ios-app-shell">
+        <div class="ios-navbar">
+          <button class="ios-back-link" id="p-back-chats" type="button">‹ Чати</button>
+          <div class="ios-nav-title">${escapeHtml(chat.name)}</div>
+          <span class="ios-nav-spacer"></span>
+        </div>
+        <div class="ios-app-body">
+          <div style="text-align:center; font-size:0.7rem; color:#8e8e93; margin-bottom:10px;">iMessage · ${escapeHtml(chat.subtitle)}</div>
+          <div class="chat-thread">
+            ${chat.messages
+              .map((m, idx) => {
+                if (m.voice) {
+                  const vid = `${chat.id}_v_${idx}`;
+                  const showTr = Boolean(state.openTranscripts[vid]);
+                  const isPlayingThis = activeVoiceSrc === m.voice.src && activeVoiceAudio && !activeVoiceAudio.paused;
+                  return `
+                    <div class="bubble ${m.from}">
+                      <span class="bubble-time">${escapeHtml(m.time)} · 🎙️ Аудіо</span>
+                      <div class="voice-msg" data-voice-wrap="${vid}" data-src="${m.voice.src}">
+                        <div class="voice-controls">
+                          <button class="voice-play-btn" data-play-voice="${vid}" type="button" aria-label="Прослухати голосове">
+                            ${isPlayingThis ? "⏸" : "▶"}
+                          </button>
+                          <div class="voice-wave" id="wave_${vid}">
+                            ${barHeights.map((h) => `<span class="voice-bar" style="height:${h}%"></span>`).join("")}
+                          </div>
+                          <span class="voice-dur" id="dur_${vid}">${escapeHtml(m.voice.duration)}</span>
+                        </div>
+                        <button class="voice-transcript-toggle" data-toggle-tr="${vid}" type="button">
+                          ${showTr ? "▲ Сховати розшифровку" : "📝 Показати розшифровку"}
+                        </button>
+                        ${showTr ? `<div class="voice-transcript-box">${escapeHtml(m.voice.transcript)}</div>` : ""}
+                      </div>
+                    </div>
+                  `;
+                }
+                return `
+                  <div class="bubble ${m.from}">
+                    <span class="bubble-time">${escapeHtml(m.time)}</span>
+                    ${escapeHtml(m.text)}
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+          ${
+            chat.evidenceId
+              ? `<button id="log-chat-ev" class="btn btn-amber btn-sm ${isLogged ? "logged" : ""}" style="width:100%;" type="button">
+                  ${isLogged ? "✓ Зафіксовано в доказах" : `📌 ${escapeHtml(chat.evidenceBtnLabel)}`}
+                </button>`
+              : ""
+          }
+          <div class="ios-input-bar" aria-hidden="true">
+            <span style="color:#8e8e93; font-size:1.1rem;">＋</span>
+            <div class="ios-input-pill">iMessage · Режим перегляду</div>
+            <span style="color:#8e8e93; font-size:0.9rem;">🎙️</span>
+          </div>
         </div>
       </div>
-      <div class="chat-thread">
-        ${chat.messages
-          .map((m, idx) => {
-            if (m.voice) {
-              const vid = `${chat.id}_v_${idx}`;
-              const showTr = Boolean(state.openTranscripts[vid]);
-              const isPlayingThis = activeVoiceSrc === m.voice.src && activeVoiceAudio && !activeVoiceAudio.paused;
-              return `
-                <div class="bubble ${m.from}">
-                  <span class="bubble-time">${escapeHtml(m.time)} · 🎙️ Голосове</span>
-                  <div class="voice-msg" data-voice-wrap="${vid}" data-src="${m.voice.src}">
-                    <div class="voice-controls">
-                      <button class="voice-play-btn" data-play-voice="${vid}" type="button" aria-label="Прослухати голосове">
-                        ${isPlayingThis ? "⏸" : "▶"}
-                      </button>
-                      <div class="voice-wave" id="wave_${vid}">
-                        ${barHeights.map((h) => `<span class="voice-bar" style="height:${h}%"></span>`).join("")}
-                      </div>
-                      <span class="voice-dur" id="dur_${vid}">${escapeHtml(m.voice.duration)}</span>
-                    </div>
-                    <button class="voice-transcript-toggle" data-toggle-tr="${vid}" type="button">
-                      ${showTr ? "▲ Сховати розшифровку" : "📝 Показати розшифровку"}
-                    </button>
-                    ${showTr ? `<div class="voice-transcript-box">${escapeHtml(m.voice.transcript)}</div>` : ""}
-                  </div>
-                </div>
-              `;
-            }
-            return `
-              <div class="bubble ${m.from}">
-                <span class="bubble-time">${escapeHtml(m.time)}</span>
-                ${escapeHtml(m.text)}
-              </div>
-            `;
-          })
-          .join("")}
-      </div>
-      ${
-        chat.evidenceId
-          ? `<button id="log-chat-ev" class="btn btn-amber btn-sm ${isLogged ? "logged" : ""}" style="width:100%;" type="button">
-              ${isLogged ? "✓ Зафіксовано в доказах" : `📌 ${escapeHtml(chat.evidenceBtnLabel)}`}
-            </button>`
-          : ""
-      }
     `;
 
     screen.querySelector("#p-back-chats").addEventListener("click", () => {
@@ -725,13 +787,16 @@
   }
 
   function toggleVoiceMessage(vid, src, playBtn) {
+    const di = document.getElementById("dynamic-island");
     if (activeVoiceAudio && activeVoiceSrc === src) {
       if (!activeVoiceAudio.paused) {
         activeVoiceAudio.pause();
         playBtn.textContent = "▶";
+        if (di) di.classList.remove("playing");
       } else {
         activeVoiceAudio.play();
         playBtn.textContent = "⏸";
+        if (di) di.classList.add("playing");
       }
       return;
     }
@@ -741,6 +806,7 @@
     activeVoiceAudio = audio;
     activeVoiceSrc = src;
     playBtn.textContent = "⏸";
+    if (di) di.classList.add("playing");
 
     audio.addEventListener("timeupdate", () => {
       const wave = document.getElementById(`wave_${vid}`);
@@ -755,6 +821,7 @@
 
     audio.addEventListener("ended", () => {
       playBtn.textContent = "▶";
+      if (di) di.classList.remove("playing");
       const wave = document.getElementById(`wave_${vid}`);
       if (wave) wave.querySelectorAll(".voice-bar").forEach((b) => b.classList.remove("played"));
       activeVoiceSrc = null;
@@ -763,32 +830,38 @@
 
     audio.play().catch(() => {
       playBtn.textContent = "▶";
+      if (di) di.classList.remove("playing");
       showToast("АУДІО", "Натисни «📝 Показати розшифровку», щоб прочитати текст голосового.");
     });
   }
 
   function renderPhoneCalls(screen) {
     screen.innerHTML = `
-      <div class="phone-subhead">
-        <button class="phone-back-btn" id="p-back-home" type="button">← Назад</button>
-        <h4>Журнал дзвінків</h4>
-      </div>
-      ${DATA.phone.calls
-        .map(
-          (c) => `
-        <div class="call-item ${c.type}">
-          <div>
-            <div class="call-name">${c.type === "missed" ? "📵" : c.type === "out" ? "↗️" : "↙️"} ${escapeHtml(c.name)}</div>
-            <div class="call-note">${escapeHtml(c.note)}</div>
-          </div>
-          <div class="call-time">
-            <div>${escapeHtml(c.time)}</div>
-            <div>${escapeHtml(c.duration)}</div>
-          </div>
+      <div class="ios-app-shell">
+        <div class="ios-navbar">
+          <button class="ios-back-link" id="p-back-home" type="button">‹ Екран</button>
+          <div class="ios-nav-title">Недавні</div>
+          <span class="ios-nav-spacer"></span>
         </div>
-      `
-        )
-        .join("")}
+        <div class="ios-app-body">
+          ${DATA.phone.calls
+            .map(
+              (c) => `
+            <div class="call-item ${c.type}">
+              <div>
+                <div class="call-name">${c.type === "out" ? "↗ " : ""}${escapeHtml(c.name)}</div>
+                <div class="call-note">${escapeHtml(c.note)}</div>
+              </div>
+              <div class="call-time">
+                <div>${escapeHtml(c.time)}</div>
+                <div>${escapeHtml(c.duration)}</div>
+              </div>
+            </div>
+          `
+            )
+            .join("")}
+        </div>
+      </div>
     `;
     screen.querySelector("#p-back-home").addEventListener("click", goPhoneHome);
   }
@@ -796,28 +869,33 @@
   function renderPhoneGallery(screen) {
     const logged = hasEvidence("ev_gallery_clues");
     screen.innerHTML = `
-      <div class="phone-subhead">
-        <button class="phone-back-btn" id="p-back-home" type="button">← Назад</button>
-        <h4>Галерея (3 файли)</h4>
-      </div>
-      <div style="display:flex; flex-direction:column; gap:14px; margin-bottom:14px;">
-        ${DATA.phone.gallery
-          .map(
-            (g, idx) => `
-          <div>
-            <div style="font-size:0.78rem; color:var(--amber); font-family:var(--font-mono); margin-bottom:4px;">${escapeHtml(g.date)} · ${escapeHtml(g.title)}</div>
-            <div class="zoomable-doc" data-gal-zoom="${idx}" title="Відкрити на весь екран">
-              ${g.html}
-              <span class="zoom-hint-tag">🔍 Відкрити у збільшенні</span>
-            </div>
+      <div class="ios-app-shell">
+        <div class="ios-navbar">
+          <button class="ios-back-link" id="p-back-home" type="button">‹ Альбоми</button>
+          <div class="ios-nav-title">Недавні (3)</div>
+          <span class="ios-nav-spacer"></span>
+        </div>
+        <div class="ios-app-body">
+          <div style="display:flex; flex-direction:column; gap:14px; margin-bottom:14px;">
+            ${DATA.phone.gallery
+              .map(
+                (g, idx) => `
+              <div>
+                <div style="font-size:0.74rem; color:#8e8e93; margin-bottom:5px;">${escapeHtml(g.date)} · <strong style="color:#fff;">${escapeHtml(g.title)}</strong></div>
+                <div class="zoomable-doc" data-gal-zoom="${idx}" title="Відкрити на весь екран">
+                  ${g.html}
+                  <span class="zoom-hint-tag">🔍 Відкрити у збільшенні</span>
+                </div>
+              </div>
+            `
+              )
+              .join("")}
           </div>
-        `
-          )
-          .join("")}
+          <button id="log-gallery-btn" class="btn btn-amber btn-sm ${logged ? "logged" : ""}" style="width:100%;" type="button">
+            ${logged ? "✓ Фото доказів збережено в Блокноті" : "📌 Додати всі 3 знімки в докази"}
+          </button>
+        </div>
       </div>
-      <button id="log-gallery-btn" class="btn btn-amber btn-sm ${logged ? "logged" : ""}" style="width:100%;" type="button">
-        ${logged ? "✓ Фото доказів збережено в Блокноті" : "📌 Додати всі 3 знімки в докази"}
-      </button>
     `;
     screen.querySelector("#p-back-home").addEventListener("click", goPhoneHome);
     screen.querySelectorAll("[data-gal-zoom]").forEach((el) => {
@@ -835,39 +913,56 @@
   function renderPhoneSmartHome(screen) {
     const logged = hasEvidence(DATA.phone.smartHome.evidenceId);
     screen.innerHTML = `
-      <div class="phone-subhead">
-        <button class="phone-back-btn" id="p-back-home" type="button">← Назад</button>
-        <h4>Розумний дім · кв. 404</h4>
-      </div>
-      <div class="smart-log-box">
-        <h5>📡 ЖУРНАЛ WI-FI РОУТЕРА</h5>
-        ${DATA.phone.smartHome.wifiLogs
-          .map(
-            (r) => `
-          <div class="smart-row ${r.highlight ? "hl" : ""}">
-            <strong>${escapeHtml(r.time)} · ${escapeHtml(r.device)}</strong>
-            ${escapeHtml(r.event)}
+      <div class="ios-app-shell">
+        <div class="ios-navbar">
+          <button class="ios-back-link yellow" id="p-back-home" type="button">‹ Екран</button>
+          <div class="ios-nav-title">Дім · Кв. 404</div>
+          <span class="ios-nav-spacer"></span>
+        </div>
+        <div class="ios-app-body">
+          <div class="ios-home-tiles">
+            <div class="ios-accessory-tile active-tile">
+              <div style="font-size:1.25rem;">📡</div>
+              <strong>Wi-Fi Роутер</strong>
+              <small>Журнал активний</small>
+            </div>
+            <div class="ios-accessory-tile active-tile">
+              <div style="font-size:1.25rem;">🔊</div>
+              <strong>Marshall Acton II</strong>
+              <small>Loop · 75% (22:16)</small>
+            </div>
           </div>
-        `
-          )
-          .join("")}
-      </div>
-      <div class="smart-log-box">
-        <h5>🔊 КОЛОНКА MARSHALL ACTON II</h5>
-        ${DATA.phone.smartHome.speakerLogs
-          .map(
-            (r) => `
-          <div class="smart-row ${r.highlight ? "hl" : ""}">
-            <strong>${escapeHtml(r.time)}</strong>
-            ${escapeHtml(r.action)}
+          <div class="smart-log-box">
+            <h5>📡 ЖУРНАЛ WI-FI РОУТЕРА</h5>
+            ${DATA.phone.smartHome.wifiLogs
+              .map(
+                (r) => `
+              <div class="smart-row ${r.highlight ? "hl" : ""}">
+                <strong>${escapeHtml(r.time)} · ${escapeHtml(r.device)}</strong>
+                ${escapeHtml(r.event)}
+              </div>
+            `
+              )
+              .join("")}
           </div>
-        `
-          )
-          .join("")}
+          <div class="smart-log-box">
+            <h5>🔊 КОЛОНКА MARSHALL ACTON II</h5>
+            ${DATA.phone.smartHome.speakerLogs
+              .map(
+                (r) => `
+              <div class="smart-row ${r.highlight ? "hl" : ""}">
+                <strong>${escapeHtml(r.time)}</strong>
+                ${escapeHtml(r.action)}
+              </div>
+            `
+              )
+              .join("")}
+          </div>
+          <button id="log-smart-btn" class="btn btn-amber btn-sm ${logged ? "logged" : ""}" style="width:100%;" type="button">
+            ${logged ? "✓ Лог «Розумного дому» зафіксовано" : "📌 Зафіксувати лог Wi-Fi та колонки"}
+          </button>
+        </div>
       </div>
-      <button id="log-smart-btn" class="btn btn-amber btn-sm ${logged ? "logged" : ""}" style="width:100%;" type="button">
-        ${logged ? "✓ Лог «Розумного дому» зафіксовано" : "📌 Зафіксувати лог Wi-Fi та колонки"}
-      </button>
     `;
     screen.querySelector("#p-back-home").addEventListener("click", goPhoneHome);
     screen.querySelector("#log-smart-btn").addEventListener("click", () => {
@@ -879,21 +974,26 @@
   function renderPhoneNotes(screen) {
     if (!state.phoneSubId) {
       screen.innerHTML = `
-        <div class="phone-subhead">
-          <button class="phone-back-btn" id="p-back-home" type="button">← Назад</button>
-          <h4>Нотатки та Сейф</h4>
+        <div class="ios-app-shell">
+          <div class="ios-navbar">
+            <button class="ios-back-link yellow" id="p-back-home" type="button">‹ Папки</button>
+            <div class="ios-nav-title">Нотатки</div>
+            <span class="ios-nav-spacer"></span>
+          </div>
+          <div class="ios-app-body">
+            ${DATA.phone.notes
+              .map((n) => {
+                const isUnlocked = !n.locked || state.unlockedNotes.includes(n.id);
+                return `
+                  <div class="note-card ${isUnlocked && n.locked ? "unlocked" : ""}" data-note="${n.id}">
+                    <div class="note-title">${isUnlocked && n.locked ? "🔓 " + escapeHtml(n.title.replace("🔒 ", "")) : escapeHtml(n.title)}</div>
+                    <div class="note-meta">${escapeHtml(n.date)} · ${isUnlocked ? "Відкрито" : "Захищено кодом iOS"}</div>
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
         </div>
-        ${DATA.phone.notes
-          .map((n) => {
-            const isUnlocked = !n.locked || state.unlockedNotes.includes(n.id);
-            return `
-              <div class="note-card ${isUnlocked && n.locked ? "unlocked" : ""}" data-note="${n.id}">
-                <div class="note-title">${isUnlocked && n.locked ? "🔓 " + escapeHtml(n.title.replace("🔒 ", "")) : escapeHtml(n.title)}</div>
-                <div class="note-meta">${escapeHtml(n.date)} · ${isUnlocked ? "Відкрито" : "Потрібен 4-значний PIN"}</div>
-              </div>
-            `;
-          })
-          .join("")}
       `;
       screen.querySelector("#p-back-home").addEventListener("click", goPhoneHome);
       screen.querySelectorAll("[data-note]").forEach((card) => {
@@ -918,11 +1018,17 @@
     const isUnlocked = !note.locked || state.unlockedNotes.includes(note.id);
     if (isUnlocked) {
       screen.innerHTML = `
-        <div class="phone-subhead">
-          <button class="phone-back-btn" id="p-back-notes" type="button">← Нотатки</button>
-          <h4>${escapeHtml(note.title.replace("🔒 ", ""))}</h4>
+        <div class="ios-app-shell">
+          <div class="ios-navbar">
+            <button class="ios-back-link yellow" id="p-back-notes" type="button">‹ Нотатки</button>
+            <div class="ios-nav-title">${escapeHtml(note.title.replace("🔒 ", ""))}</div>
+            <span class="ios-nav-spacer"></span>
+          </div>
+          <div class="ios-app-body">
+            <div style="text-align:center; font-size:0.72rem; color:#8e8e93; margin-bottom:10px;">${escapeHtml(note.date)}</div>
+            <div class="note-full-text">${escapeHtml(note.content)}</div>
+          </div>
         </div>
-        <div class="note-full-text">${escapeHtml(note.content)}</div>
       `;
       screen.querySelector("#p-back-notes").addEventListener("click", () => {
         state.phoneSubId = null;
@@ -932,21 +1038,41 @@
       return;
     }
 
+    const keypadKeys = [
+      { k: "1", abc: "" }, { k: "2", abc: "ABC" }, { k: "3", abc: "DEF" },
+      { k: "4", abc: "GHI" }, { k: "5", abc: "JKL" }, { k: "6", abc: "MNO" },
+      { k: "7", abc: "PQRS" }, { k: "8", abc: "TUV" }, { k: "9", abc: "WXYZ" },
+      { k: "C", abc: "", action: true, label: "Скинути" },
+      { k: "0", abc: "" },
+      { k: "⌫", abc: "", action: true, label: "Стерти" }
+    ];
+
     screen.innerHTML = `
-      <div class="phone-subhead">
-        <button class="phone-back-btn" id="p-back-notes" type="button">← Нотатки</button>
-        <h4>Зашифрована нотатка</h4>
-      </div>
-      <div class="pin-box">
-        <div class="pin-hint"><strong>Підказка:</strong> ${escapeHtml(note.hint)}</div>
-        <div id="pin-dots" class="pin-dots">
-          ${[0, 1, 2, 3].map((i) => `<div class="pin-dot">${pinBuffer[i] ? escapeHtml(pinBuffer[i]) : "•"}</div>`).join("")}
+      <div class="ios-app-shell">
+        <div class="ios-navbar">
+          <button class="ios-back-link yellow" id="p-back-notes" type="button">‹ Нотатки</button>
+          <div class="ios-nav-title">Захищена нотатка</div>
+          <span class="ios-nav-spacer"></span>
         </div>
-        <div id="pin-error" class="pin-error"></div>
-        <div class="pin-keypad">
-          ${["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "⌫"]
-            .map((k) => `<button class="pin-key ${k === "C" || k === "⌫" ? "action" : ""}" data-key="${k}" type="button">${k}</button>`)
-            .join("")}
+        <div class="ios-app-body">
+          <div class="ios-passcode-screen">
+            <div class="ios-lock-glyph">🔒</div>
+            <div class="ios-passcode-title">Введіть код допуску</div>
+            <div class="pin-hint"><strong>Підказка:</strong> ${escapeHtml(note.hint)}</div>
+            <div id="pin-dots" class="pin-dots">
+              ${[0, 1, 2, 3].map((i) => `<div class="pin-dot ${pinBuffer[i] ? "filled" : ""}"></div>`).join("")}
+            </div>
+            <div id="pin-error" class="pin-error"></div>
+            <div class="pin-keypad">
+              ${keypadKeys
+                .map((item) =>
+                  item.action
+                    ? `<button class="pin-key action" data-key="${item.k}" type="button">${item.label}</button>`
+                    : `<button class="pin-key" data-key="${item.k}" type="button"><span class="pin-key-num">${item.k}</span>${item.abc ? `<span class="pin-key-abc">${item.abc}</span>` : ""}</button>`
+                )
+                .join("")}
+            </div>
+          </div>
         </div>
       </div>
     `;
@@ -983,7 +1109,7 @@
 
     const dots = document.querySelectorAll("#pin-dots .pin-dot");
     dots.forEach((d, idx) => {
-      d.textContent = pinBuffer[idx] || "•";
+      d.classList.toggle("filled", idx < pinBuffer.length);
     });
 
     if (pinBuffer.length === 4) {
@@ -1001,7 +1127,7 @@
         SFX.pinError();
         const dotsWrap = document.getElementById("pin-dots");
         dotsWrap.classList.add("shake");
-        if (errEl) errEl.textContent = "Неправильний PIN-код. Перевір підказку в документах!";
+        if (errEl) errEl.textContent = "Неправильний код допуску. Перевір підказку!";
         setTimeout(() => {
           pinBuffer = "";
           renderPhone();
