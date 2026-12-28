@@ -15,8 +15,10 @@
       collectedEvidence: ["ev_box_note", "ev_police_report"],
       inspectedZones: [],
       selectedZone: null,
+      phoneUnlocked: false,
       phoneView: "home",
       phoneSubId: null,
+      callFilter: "all",
       unlockedNotes: [],
       openTranscripts: {},
       photoExifOpen: false,
@@ -25,6 +27,7 @@
       compareLeft: "cam_2140",
       compareRight: "cam_2214",
       activeSuspect: "marko",
+      questionsCollapsed: false,
       askedQuestions: {},
       brokenConfrontations: {},
       presentedTo: {},
@@ -38,6 +41,7 @@
       verdictDraft: {},
       playerNotes: "",
       solvedTrueEnding: false,
+      unlockedEndings: [],
       elapsedSeconds: 0,
       hintsUsed: 0,
       sfxEnabled: true
@@ -59,7 +63,12 @@
       const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem("kvartyra404_save_v1");
       if (!raw) return defaultState();
       const parsed = JSON.parse(raw);
-      return Object.assign(defaultState(), parsed);
+      const merged = Object.assign(defaultState(), parsed);
+      if (!Array.isArray(merged.unlockedEndings)) merged.unlockedEndings = [];
+      if (merged.solvedTrueEnding && !merged.unlockedEndings.includes("true_ending")) {
+        merged.unlockedEndings.push("true_ending");
+      }
+      return merged;
     } catch {
       return defaultState();
     }
@@ -525,7 +534,15 @@
   function renderPhone() {
     const screen = document.getElementById("phone-screen");
     const device = document.querySelector(".phone-device");
-    if (device) device.classList.toggle("is-home", state.phoneView === "home");
+    const showWallpaper = !state.phoneUnlocked || state.phoneView === "home";
+    if (device) device.classList.toggle("is-home", showWallpaper);
+
+    if (!state.phoneUnlocked) {
+      stopVoicePlayback();
+      renderPhoneLockScreen(screen);
+      renderPhoneGuideProgress();
+      return;
+    }
 
     if (state.phoneView === "home") {
       stopVoicePlayback();
@@ -627,6 +644,62 @@
     }
 
     renderPhoneGuideProgress();
+  }
+
+  function unlockPhone(targetApp = null) {
+    SFX.pinUnlock();
+    state.phoneUnlocked = true;
+    state.phoneView = targetApp || "home";
+    state.phoneSubId = null;
+    saveState();
+    renderPhone();
+  }
+
+  function renderPhoneLockScreen(screen) {
+    screen.innerHTML = `
+      <div class="ios-lockscreen">
+        <div class="lock-header">
+          <div class="lock-icon-top">🔒</div>
+          <div class="lock-date">Четвер, 14 листопада</div>
+          <div class="lock-clock">21:42</div>
+        </div>
+
+        <div class="lock-notifs">
+          <button class="lock-notif-card" data-lock-open="calls" type="button">
+            <span class="lock-notif-ico">${IOS_ICONS.phone}</span>
+            <div class="lock-notif-body">
+              <div class="lock-notif-top">
+                <strong>Дарина (кв. 405)</strong>
+                <span>15 лис, 09:14</span>
+              </div>
+              <div class="lock-notif-text">Пропущений виклик</div>
+            </div>
+          </button>
+
+          <button class="lock-notif-card" data-lock-open="calls" type="button">
+            <span class="lock-notif-ico">${IOS_ICONS.phone}</span>
+            <div class="lock-notif-body">
+              <div class="lock-notif-top">
+                <strong>Лєна (Редакція)</strong>
+                <span>15 лис, 11:30</span>
+              </div>
+              <div class="lock-notif-text">Пропущений виклик</div>
+            </div>
+          </button>
+        </div>
+
+        <div class="lock-bottom-actions">
+          <span class="lock-round-btn" aria-hidden="true">🔦</span>
+          <button id="unlock-iphone-btn" class="lock-unlock-btn" type="button">🔓 Відкрити iPhone</button>
+          <span class="lock-round-btn" aria-hidden="true">📷</span>
+        </div>
+      </div>
+    `;
+
+    screen.querySelector("#unlock-iphone-btn").addEventListener("click", () => unlockPhone("home"));
+    screen.querySelectorAll("[data-lock-open]").forEach((btn) => {
+      btn.addEventListener("click", () => unlockPhone(btn.dataset.lockOpen));
+    });
   }
 
   function renderPhoneChats(screen) {
@@ -884,34 +957,148 @@
   }
 
   function renderPhoneCalls(screen) {
+    const contactToChat = {
+      "Лєна (Редакція)": "chat_olena",
+      "Марко Дорош": "chat_marko",
+      "Дарина (кв. 405)": "chat_daryna",
+      "Невідомий номер": "chat_unknown"
+    };
+
+    // Картка контакту iOS
+    if (state.phoneSubId) {
+      const call = DATA.phone.calls.find((c) => c.id === state.phoneSubId) || DATA.phone.calls[0];
+      const personCalls = DATA.phone.calls.filter((c) => c.name === call.name);
+      const linkedChat = contactToChat[call.name];
+
+      screen.innerHTML = `
+        <div class="ios-app-shell">
+          <div class="ios-navbar">
+            <button class="ios-back-link" id="p-back-calls" type="button">‹ Недавні</button>
+            <div class="ios-nav-title">Контакт</div>
+            <span class="ios-nav-spacer"></span>
+          </div>
+          <div class="ios-contact-sheet">
+            ${
+              call.avatar
+                ? `<img src="${call.avatar}" alt="${escapeHtml(call.name)}" class="contact-big-avatar" />`
+                : `<div class="contact-big-avatar">${escapeHtml(call.initials || "?")}</div>`
+            }
+            <div class="contact-sheet-name">${escapeHtml(call.name)}</div>
+            <div class="contact-sheet-role">${escapeHtml(call.role || "")}</div>
+
+            <div class="contact-actions-row">
+              <button class="contact-act-pill ${linkedChat ? "" : "disabled"}" id="contact-open-chat" type="button" ${linkedChat ? "" : "disabled"}>
+                <span class="contact-act-ico">💬</span><span>повідомл.</span>
+              </button>
+              <div class="contact-act-pill disabled"><span class="contact-act-ico">📞</span><span>виклик</span></div>
+              <div class="contact-act-pill disabled"><span class="contact-act-ico">🎥</span><span>відео</span></div>
+              <div class="contact-act-pill disabled"><span class="contact-act-ico">✉️</span><span>пошта</span></div>
+            </div>
+
+            <div class="contact-card-box">
+              <div class="contact-card-label">мобільний</div>
+              <div class="contact-card-phone">${escapeHtml(call.phone || "Приховано")}</div>
+            </div>
+
+            <div class="contact-card-box">
+              <div class="contact-card-label">Історія викликів (${personCalls.length})</div>
+              ${personCalls
+                .map(
+                  (pc) => `
+                  <div class="contact-hist-row ${pc.type === "missed" ? "missed" : ""}">
+                    <span>${escapeHtml(pc.time)}</span>
+                    <span>${escapeHtml(pc.duration)}</span>
+                  </div>
+                `
+                )
+                .join("")}
+            </div>
+          </div>
+        </div>
+      `;
+
+      screen.querySelector("#p-back-calls").addEventListener("click", () => {
+        SFX.pinKey();
+        state.phoneSubId = null;
+        saveState();
+        renderPhone();
+      });
+      const chatBtn = screen.querySelector("#contact-open-chat");
+      if (chatBtn && linkedChat) {
+        chatBtn.addEventListener("click", () => {
+          SFX.pinKey();
+          state.phoneView = "chats";
+          state.phoneSubId = linkedChat;
+          saveState();
+          renderPhone();
+        });
+      }
+      return;
+    }
+
+    const filteredCalls =
+      state.callFilter === "missed"
+        ? DATA.phone.calls.filter((c) => c.type === "missed")
+        : DATA.phone.calls;
+
     screen.innerHTML = `
       <div class="ios-app-shell">
         <div class="ios-navbar">
           <button class="ios-back-link" id="p-back-home" type="button">‹ Екран</button>
-          <div class="ios-nav-title">Недавні</div>
-          <span class="ios-nav-spacer"></span>
+          <div class="ios-segmented" role="tablist">
+            <button class="ios-seg-btn ${state.callFilter === "all" ? "active" : ""}" data-cfilter="all" type="button">Усі</button>
+            <button class="ios-seg-btn ${state.callFilter === "missed" ? "active" : ""}" data-cfilter="missed" type="button">Пропущені</button>
+          </div>
+          <span class="ios-nav-spacer" style="width:44px;"></span>
         </div>
         <div class="ios-app-body">
-          ${DATA.phone.calls
+          <div style="font-size:1.45rem; font-weight:800; letter-spacing:-0.02em; color:#fff; margin-bottom:8px;">Недавні</div>
+          ${filteredCalls
             .map(
               (c) => `
-            <div class="call-item ${c.type}">
+            <div class="call-item ${c.type}" data-open-call="${c.id}">
               <div>
                 <div class="call-name">${c.type === "out" ? "↗ " : ""}${escapeHtml(c.name)}</div>
                 <div class="call-note">${escapeHtml(c.note)}</div>
               </div>
-              <div class="call-time">
-                <div>${escapeHtml(c.time)}</div>
-                <div>${escapeHtml(c.duration)}</div>
+              <div class="call-row-right">
+                <div class="call-time">
+                  <div>${escapeHtml(c.time)}</div>
+                  <div>${escapeHtml(c.duration)}</div>
+                </div>
+                <span class="ios-info-circle" title="Картка контакту">i</span>
               </div>
             </div>
           `
             )
             .join("")}
         </div>
+        <div class="ios-phone-tabbar" aria-hidden="true">
+          <div>⭐<br/>Вибрані</div>
+          <div class="active-tab">🕒<br/>Недавні</div>
+          <div>👤<br/>Контакти</div>
+          <div>🔢<br/>Клавіші</div>
+        </div>
       </div>
     `;
+
     screen.querySelector("#p-back-home").addEventListener("click", goPhoneHome);
+    screen.querySelectorAll("[data-cfilter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        SFX.pinKey();
+        state.callFilter = btn.dataset.cfilter;
+        saveState();
+        renderPhone();
+      });
+    });
+    screen.querySelectorAll("[data-open-call]").forEach((row) => {
+      row.addEventListener("click", () => {
+        SFX.pinKey();
+        state.phoneSubId = row.dataset.openCall;
+        saveState();
+        renderPhone();
+      });
+    });
   }
 
   function renderPhoneGallery(screen) {
@@ -935,7 +1122,7 @@
                     (g) => `
                   <button class="ios-photo-tile" data-open-photo="${g.id}" type="button" title="${escapeHtml(g.title)}">
                     <div class="ios-tile-mini ${g.thumbClass}">
-                      ${g.id === "photo_olena_lawyer" ? `<img src="assets/portrait-olena.jpg" alt="" />` : ""}
+                      ${g.thumbImg ? `<img src="${g.thumbImg}" alt="${escapeHtml(g.title)}" />` : ""}
                       <span class="ios-tile-date">${escapeHtml(g.date.split("·")[0].trim())}</span>
                     </div>
                   </button>
@@ -1026,7 +1213,10 @@
       saveState();
       renderPhone();
     });
-    const openZoom = () => openLightboxHtml(photo.html, `${photo.title} · ${photo.date}`);
+    const openZoom = () =>
+      photo.thumbImg
+        ? openLightboxImage(photo.thumbImg, `${photo.title} · ${photo.date}`)
+        : openLightboxHtml(photo.html, `${photo.title} · ${photo.date}`);
     screen.querySelector("#p-zoom-photo").addEventListener("click", openZoom);
     screen.querySelector("#ios-photo-tap").addEventListener("click", openZoom);
     screen.querySelector("#photo-exif-btn").addEventListener("click", () => {
@@ -1118,23 +1308,50 @@
     if (!state.phoneSubId) {
       screen.innerHTML = `
         <div class="ios-app-shell">
-          <div class="ios-navbar">
-            <button class="ios-back-link yellow" id="p-back-home" type="button">‹ Папки</button>
-            <div class="ios-nav-title">Нотатки</div>
-            <span class="ios-nav-spacer"></span>
+          <div class="notes-large-header">
+            <div class="imsg-top-bar">
+              <button class="ios-back-link yellow" id="p-back-home" type="button">‹ Папки</button>
+              <span style="color:#ffd60a; font-size:0.9rem; opacity:0.8;" aria-hidden="true">•••</span>
+            </div>
+            <div class="notes-large-title">Нотатки</div>
+            <div class="imsg-search-bar" aria-hidden="true">
+              <span>🔍</span><span>Пошук</span>
+            </div>
           </div>
-          <div class="ios-app-body">
+
+          <div class="notes-section-label">iCloud</div>
+          <div class="notes-group-card">
             ${DATA.phone.notes
               .map((n) => {
                 const isUnlocked = !n.locked || state.unlockedNotes.includes(n.id);
+                const cleanTitle = n.title.replace("🔒 ", "");
+                const firstLine = isUnlocked
+                  ? n.content.split("\n").find((l) => l.trim().length > 0) || ""
+                  : "Захищено кодом допуску";
                 return `
-                  <div class="note-card ${isUnlocked && n.locked ? "unlocked" : ""}" data-note="${n.id}">
-                    <div class="note-title">${isUnlocked && n.locked ? "🔓 " + escapeHtml(n.title.replace("🔒 ", "")) : escapeHtml(n.title)}</div>
-                    <div class="note-meta">${escapeHtml(n.date)} · ${isUnlocked ? "Відкрито" : "Захищено кодом iOS"}</div>
-                  </div>
+                  <button class="notes-group-row" data-note="${n.id}" type="button">
+                    <div class="notes-row-title">
+                      <span>${escapeHtml(cleanTitle)}</span>
+                      ${
+                        n.locked
+                          ? `<span class="notes-lock-tag ${isUnlocked ? "open" : ""}">${isUnlocked ? "🔓" : "🔒"}</span>`
+                          : ""
+                      }
+                    </div>
+                    <div class="notes-row-sub">
+                      <span class="notes-row-date">${escapeHtml(n.date.split("·")[0].trim())}</span>
+                      <span class="notes-row-snippet">${escapeHtml(firstLine)}</span>
+                    </div>
+                  </button>
                 `;
               })
               .join("")}
+          </div>
+
+          <div class="notes-count-footer" aria-hidden="true">
+            <span></span>
+            <span>${DATA.phone.notes.length} нотатки</span>
+            <span style="color:#ffd60a; font-size:0.95rem;">✎</span>
           </div>
         </div>
       `;
@@ -1280,6 +1497,10 @@
   }
 
   function goPhoneHome() {
+    if (!state.phoneUnlocked) {
+      unlockPhone("home");
+      return;
+    }
     stopVoicePlayback();
     state.phoneView = "home";
     state.phoneSubId = null;
@@ -1642,9 +1863,24 @@
       }
     }
 
-    // Доступні запитання (з бейджем NEW для перехресних)
+    // Доступні запитання (з бейджем NEW для перехресних + згортання)
     const qList = document.getElementById("questions-list");
     const visibleQs = suspect.questions.filter(isQuestionUnlocked);
+    const hasNewUnasked = visibleQs.some((q) => isCrossQuestion(q) && !state.askedQuestions[q.id]);
+
+    const qLabel = document.getElementById("questions-label");
+    if (qLabel) {
+      qLabel.innerHTML = `Запитання (${visibleQs.length})${hasNewUnasked ? '<span class="new-tag">NEW</span>' : ""}`;
+    }
+
+    const toggleQBtn = document.getElementById("toggle-questions-btn");
+    const intRoom = document.querySelector(".interrogation-room");
+    qList.classList.toggle("collapsed", Boolean(state.questionsCollapsed));
+    if (intRoom) intRoom.classList.toggle("q-collapsed", Boolean(state.questionsCollapsed));
+    if (toggleQBtn) {
+      toggleQBtn.textContent = state.questionsCollapsed ? "▸ Розгорнути" : "▾ Згорнути";
+    }
+
     qList.innerHTML = visibleQs
       .map((q) => {
         const asked = Boolean(state.askedQuestions[q.id]);
@@ -2042,6 +2278,8 @@
   function renderVerdictForm() {
     const wrap = document.getElementById("verdict-form-wrap");
     const count = state.collectedEvidence.length;
+    const endingsUnlocked = (state.unlockedEndings || []).length;
+    const canSeeRecon = state.solvedTrueEnding || (state.unlockedEndings || []).includes("true_ending");
     const warn =
       count < 12
         ? `<div class="verdict-warn">⚠️ У тебе поки зібрано <strong>${count} із 20</strong> доказів. Ти можеш висунути звинувачення вже зараз, але ризикуєш пропустити вирішальний поворот!</div>`
@@ -2050,6 +2288,14 @@
     wrap.innerHTML = `
       <span class="eyebrow">ФІНАЛЬНЕ ВИКРИТТЯ · ПОТРІБНІ ТОЧНІ ВИСНОВКИ</span>
       <h3 style="font-family:var(--font-serif); font-size:1.5rem; margin-bottom:14px;">Подай остаточний звіт слідчому</h3>
+      <div class="endings-badge-row">
+        <span>🏆 Відкрито фіналів справи: <strong>${endingsUnlocked} / 5</strong></span>
+        ${
+          canSeeRecon
+            ? `<button id="verdict-recon-btn" class="btn btn-amber btn-sm" type="button">🎬 Повний розбір ночі 14 листопада</button>`
+            : `<span class="muted" style="font-size:0.78rem;">Повний розбір ночі відкриється після істинного фіналу</span>`
+        }
+      </div>
       ${warn}
       ${DATA.verdict.questions
         .map(
@@ -2078,6 +2324,11 @@
       </button>
     `;
 
+    const reconBtn = wrap.querySelector("#verdict-recon-btn");
+    if (reconBtn) {
+      reconBtn.addEventListener("click", openReconstructionModal);
+    }
+
     wrap.querySelectorAll('input[type="radio"]').forEach((inp) => {
       inp.addEventListener("change", () => {
         SFX.pinKey();
@@ -2089,6 +2340,24 @@
     });
 
     wrap.querySelector("#submit-verdict-btn").addEventListener("click", evaluateVerdict);
+  }
+
+  function openReconstructionModal() {
+    SFX.pinKey();
+    const modal = document.getElementById("reconstruction-modal");
+    const body = document.getElementById("recon-body");
+    body.innerHTML = (DATA.fullReconstruction || [])
+      .map(
+        (step) => `
+        <div class="recon-item">
+          <div class="recon-time">${escapeHtml(step.time)}</div>
+          <div class="recon-title">${escapeHtml(step.title)}</div>
+          <div class="recon-text">${escapeHtml(step.text)}</div>
+        </div>
+      `
+      )
+      .join("");
+    modal.classList.remove("hidden");
   }
 
   function evaluateVerdict() {
@@ -2123,22 +2392,29 @@
       rankLabel = state.hintsUsed === 0 ? "Ранг S+ (Без підказок!)" : "Ранг S";
       state.solvedTrueEnding = true;
       SFX.verdictSuccess();
-      saveState();
     } else if (ans.culprit === c.culprit) {
       endingKey = "partial_truth";
       rankLabel = "Ранг B";
     }
 
+    if (!Array.isArray(state.unlockedEndings)) state.unlockedEndings = [];
+    if (!state.unlockedEndings.includes(endingKey)) {
+      state.unlockedEndings.push(endingKey);
+    }
+    saveState();
+
     if (endingKey !== "true_ending") SFX.contradictionBoom();
 
     const ending = DATA.endings[endingKey];
     const squares = checks.map((ok) => (ok ? "🟩" : "🟥")).join("");
+    const canSeeRecon = endingKey === "true_ending" || state.unlockedEndings.includes("true_ending");
     const shareText = [
       `🕵️‍♀️ Справа «Квартира № 404»`,
       `🏆 Результат: ${rankLabel} (${score}/4) ${squares}`,
       `⏱️ Час: ${formatTime(state.elapsedSeconds)} · 💡 Підказок: ${state.hintsUsed}`,
       `🔎 Докази: ${state.collectedEvidence.length}/20 · 🧵 Нитки: ${state.boardLinksFound.length}/5 · ⚡ Викриття: ${Object.keys(state.brokenConfrontations).length}/9`,
-      `Без спойлерів — спробуй розкрити справу теж!`
+      `Без спойлерів — спробуй розкрити справу теж:`,
+      `https://annamudra.github.io/kvartyra-404/`
     ].join("\n");
 
     const modal = document.getElementById("ending-modal");
@@ -2157,7 +2433,7 @@
         <div>Підказок: <strong>${state.hintsUsed}</strong></div>
         <div>Докази: <strong>${state.collectedEvidence.length} / 20</strong></div>
         <div>Нитки: <strong>${state.boardLinksFound.length} / 5</strong></div>
-        <div>Викриття: <strong>${Object.keys(state.brokenConfrontations).length} / 9</strong></div>
+        <div>Фінали: <strong>${state.unlockedEndings.length} / 5</strong></div>
       </div>
       <div class="share-card-box">
         <div class="eyebrow" style="margin-bottom:6px;">КАРТКА РЕЗУЛЬТАТУ (БЕЗ СПОЙЛЕРІВ)</div>
@@ -2165,6 +2441,11 @@
         <button id="copy-share-btn" class="btn btn-amber btn-sm" type="button">📋 Скопіювати результат без спойлерів</button>
       </div>
       <div class="ending-actions">
+        ${
+          canSeeRecon
+            ? `<button id="ending-recon-btn" class="btn btn-amber" type="button">🎬 Повний розбір ночі 14 листопада</button>`
+            : ""
+        }
         ${
           endingKey !== "true_ending"
             ? `<button id="ending-back-btn" class="btn btn-primary" type="button">🔎 Повернутися до розслідування</button>`
@@ -2175,6 +2456,7 @@
     `;
 
     modal.classList.remove("hidden");
+    renderVerdictForm();
 
     document.getElementById("copy-share-btn").addEventListener("click", async () => {
       try {
@@ -2185,6 +2467,14 @@
       }
     });
 
+    const reconBtn = document.getElementById("ending-recon-btn");
+    if (reconBtn) {
+      reconBtn.addEventListener("click", () => {
+        modal.classList.add("hidden");
+        openReconstructionModal();
+      });
+    }
+
     const backBtn = document.getElementById("ending-back-btn");
     if (backBtn) backBtn.addEventListener("click", () => modal.classList.add("hidden"));
     const closeBtn = document.getElementById("ending-close-btn");
@@ -2193,6 +2483,117 @@
       modal.classList.add("hidden");
       resetGame();
     });
+  }
+
+  // ==========================================================================
+  // КАТАЛОГ СПРАВ ПЛАТФОРМИ «СЛІД»
+  // ==========================================================================
+  function openCatalog(canClose = true) {
+    const overlay = document.getElementById("catalog-overlay");
+    const closeBtn = document.getElementById("close-catalog-btn");
+    closeBtn.classList.toggle("hidden", !canClose);
+    renderCatalog();
+    overlay.classList.remove("hidden");
+  }
+
+  function renderCatalog() {
+    const grid = document.getElementById("catalog-grid");
+    const endingsCount = (state.unlockedEndings || []).length;
+    const canSeeRecon = state.solvedTrueEnding || (state.unlockedEndings || []).includes("true_ending");
+    const primaryLabel = state.started ? "▶ Продовжити розслідування" : "🔑 Почати справу";
+
+    grid.innerHTML = `
+      <article class="case-card live-case">
+        <div class="case-card-thumb">
+          <img src="assets/apartment-scene.jpg" alt="Квартира № 404" />
+          <span class="case-status-pill live">ДОСТУПНА</span>
+        </div>
+        <div class="case-card-body">
+          <div class="case-card-num">СПРАВА № 01 · КИЇВ</div>
+          <h3>Квартира № 404</h3>
+          <p class="case-card-desc">
+            У ніч 14 листопада зникає журналістка Соломія Кравчук. Поліція вважає це від’їздом до Варшави, але в анонімній коробці — ключі від квартири та її резервний iPhone.
+          </p>
+          <div class="case-card-badges">
+            <span class="case-mini-badge">⏱️ 20–40 хв</span>
+            <span class="case-mini-badge">🔎 ${state.collectedEvidence.length} / 20</span>
+            <span class="case-mini-badge gold">🏆 Фіналів: ${endingsCount} / 5</span>
+          </div>
+          <div class="case-card-actions">
+            <button id="catalog-play-404" class="btn btn-primary" type="button">${primaryLabel}</button>
+            ${
+              canSeeRecon
+                ? `<button id="catalog-recon-404" class="btn btn-amber btn-sm" type="button">🎬 Повний розбір ночі</button>`
+                : ""
+            }
+          </div>
+        </div>
+      </article>
+
+      <article class="case-card coming-soon">
+        <div class="case-card-thumb">
+          <div class="case-teaser-art villa">
+            <div class="case-teaser-ico">🏔️</div>
+            <div class="case-teaser-loc">Карпати · Зимовий блекаут</div>
+          </div>
+          <span class="case-status-pill soon">НЕЗАБАРОМ</span>
+        </div>
+        <div class="case-card-body">
+          <div class="case-card-num">СПРАВА № 02 · У РОЗРОБЦІ</div>
+          <h3>Вілла на схилі</h3>
+          <p class="case-card-desc">
+            На закритому ретриті архітектурної студії під час заметілі зникає світло, а вранці засновника знаходять у замкненому кабінеті. Сім гостей, зламаний розумний замок і старі диктофонні записи.
+          </p>
+          <div class="case-card-badges">
+            <span class="case-mini-badge">❄️ Закрита кімната</span>
+            <span class="case-mini-badge">🎙️ Аудіощоденники</span>
+          </div>
+          <div class="case-card-actions">
+            <button class="btn btn-secondary btn-sm" type="button" disabled style="opacity:0.6; cursor:default;">🔒 Справа готується</button>
+          </div>
+        </div>
+      </article>
+
+      <article class="case-card coming-soon">
+        <div class="case-card-thumb">
+          <div class="case-teaser-art silence">
+            <div class="case-teaser-ico">🍷</div>
+            <div class="case-teaser-loc">Львів · Висока кухня</div>
+          </div>
+          <span class="case-status-pill soon">НЕЗАБАРОМ</span>
+        </div>
+        <div class="case-card-body">
+          <div class="case-card-num">СПРАВА № 03 · У РОЗРОБЦІ</div>
+          <h3>Смак тиші</h3>
+          <p class="case-card-desc">
+            У ніч вручення гастрономічної премії зникає шеф-кухар культового ресторану, залишивши на кухні три версії дегустаційного меню, чек на рідкісну спецію та розбитий iPad.
+          </p>
+          <div class="case-card-badges">
+            <span class="case-mini-badge">🕵️‍♀️ 5 підозрюваних</span>
+            <span class="case-mini-badge">📱 Новий iPad-інтерфейс</span>
+          </div>
+          <div class="case-card-actions">
+            <button class="btn btn-secondary btn-sm" type="button" disabled style="opacity:0.6; cursor:default;">🔒 Справа готується</button>
+          </div>
+        </div>
+      </article>
+    `;
+
+    grid.querySelector("#catalog-play-404").addEventListener("click", () => {
+      SFX.pinKey();
+      document.getElementById("catalog-overlay").classList.add("hidden");
+      if (!state.started) {
+        document.getElementById("prologue-overlay").classList.remove("hidden");
+      }
+    });
+
+    const reconBtn = grid.querySelector("#catalog-recon-404");
+    if (reconBtn) {
+      reconBtn.addEventListener("click", () => {
+        document.getElementById("catalog-overlay").classList.add("hidden");
+        openReconstructionModal();
+      });
+    }
   }
 
   // ==========================================================================
@@ -2298,9 +2699,11 @@
   function resetGame() {
     stopVoicePlayback();
     cancelTypewriter();
+    const savedEndings = Array.isArray(state.unlockedEndings) ? [...state.unlockedEndings] : [];
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem("kvartyra404_save_v1");
     state = defaultState();
+    state.unlockedEndings = savedEndings;
     selectedBoardNode = null;
     saveState();
     updateCounters();
@@ -2315,7 +2718,7 @@
   // ==========================================================================
   function init() {
     if (!state.started) {
-      document.getElementById("prologue-overlay").classList.remove("hidden");
+      openCatalog(false);
     }
 
     const sfxBtn = document.getElementById("sfx-btn");
@@ -2394,6 +2797,25 @@
       renderSurveillance();
     });
 
+    document.getElementById("open-catalog-btn").addEventListener("click", () => {
+      SFX.pinKey();
+      openCatalog(true);
+    });
+    document.getElementById("close-catalog-btn").addEventListener("click", () => {
+      document.getElementById("catalog-overlay").classList.add("hidden");
+    });
+
+    document.getElementById("toggle-questions-btn").addEventListener("click", () => {
+      SFX.pinKey();
+      state.questionsCollapsed = !state.questionsCollapsed;
+      saveState();
+      renderInterrogations(false);
+    });
+
+    document.getElementById("close-recon-btn").addEventListener("click", () => {
+      document.getElementById("reconstruction-modal").classList.add("hidden");
+    });
+
     document.getElementById("dialogue-log").addEventListener("click", cancelTypewriter);
     document.getElementById("open-present-btn").addEventListener("click", openPresentModal);
     document.getElementById("close-present-modal").addEventListener("click", () => {
@@ -2421,11 +2843,18 @@
       saveState();
     });
 
-    ["present-modal", "hint-modal", "lightbox-modal"].forEach((id) => {
+    ["present-modal", "hint-modal", "lightbox-modal", "reconstruction-modal"].forEach((id) => {
       const m = document.getElementById(id);
       m.addEventListener("click", (e) => {
         if (e.target === m) m.classList.add("hidden");
       });
+    });
+
+    const catOverlay = document.getElementById("catalog-overlay");
+    catOverlay.addEventListener("click", (e) => {
+      if (e.target === catOverlay && state.started) {
+        catOverlay.classList.add("hidden");
+      }
     });
 
     window.addEventListener("resize", () => {
@@ -2436,9 +2865,12 @@
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
-        ["present-modal", "hint-modal", "lightbox-modal"].forEach((id) => {
+        ["present-modal", "hint-modal", "lightbox-modal", "reconstruction-modal"].forEach((id) => {
           document.getElementById(id).classList.add("hidden");
         });
+        if (state.started) {
+          document.getElementById("catalog-overlay").classList.add("hidden");
+        }
       }
     });
 

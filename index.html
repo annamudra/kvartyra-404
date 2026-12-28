@@ -7,6 +7,16 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Квартира 404" />
+  <meta name="description" content="Квартира № 404 — дорослий інтерактивний детектив у браузері. Зникнення журналістки, її резервний iPhone, камери спостереження, голосові й 5 фіналів." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://annamudra.github.io/kvartyra-404/" />
+  <meta property="og:title" content="Квартира № 404 — Інтерактивна детективна справа" />
+  <meta property="og:description" content="Оглядай нічну квартиру, копирсайся в резервному iPhone, шукай підробки на камерах, допитуй 4 підозрюваних і розкрий справу за один вечір." />
+  <meta property="og:image" content="https://annamudra.github.io/kvartyra-404/assets/og-cover.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:image" content="https://annamudra.github.io/kvartyra-404/assets/og-cover.jpg" />
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="apple-touch-icon" href="assets/icon-512.png" />
   <link rel="manifest" href="manifest.json" />
   <title>Квартира № 404 — Інтерактивна детективна справа</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -15,11 +25,26 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="style.css?v=18" />
+  <link rel="stylesheet" href="style.css?v=19" />
 </head>
 <body>
   <div class="bg-atmosphere" aria-hidden="true"></div>
   <div class="film-grain" aria-hidden="true"></div>
+
+  <!-- КАТАЛОГ СПРАВ (ПЛАТФОРМА «СЛІД») -->
+  <div id="catalog-overlay" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-labelledby="catalog-title">
+    <div class="catalog-shell">
+      <div class="catalog-head">
+        <div>
+          <div class="case-stamp">СЛІД · ІНТЕРАКТИВНІ ДЕТЕКТИВНІ СПРАВИ</div>
+          <h1 id="catalog-title">Обери справу для розслідування</h1>
+          <p class="catalog-sub">Дорослі браузерні детективи з реальними доказами, смартфоном, камерами та нелінійними допитами.</p>
+        </div>
+        <button id="close-catalog-btn" class="close-btn hidden" type="button" aria-label="Повернутися до поточної справи">✕</button>
+      </div>
+      <div id="catalog-grid" class="catalog-grid"></div>
+    </div>
+  </div>
 
   <!-- ПРОЛОГ (ВСТУПНИЙ ЕКРАН) -->
   <div id="prologue-overlay" class="overlay-screen hidden" role="dialog" aria-modal="true" aria-labelledby="prologue-title">
@@ -60,11 +85,13 @@
   <div id="app-shell" class="app-shell">
     <header class="topbar">
       <div class="brand">
-        <span class="brand-dot" aria-hidden="true"></span>
-        <div>
-          <div class="brand-title">Квартира № 404</div>
-          <div class="brand-sub"><span class="hide-sm">Справа Соломії Кравчук · </span><span id="case-timer">00:00</span></div>
-        </div>
+        <button id="open-catalog-btn" class="brand-home-btn" type="button" title="Відкрити каталог справ">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <div>
+            <div class="brand-title">Квартира № 404</div>
+            <div class="brand-sub"><span class="hide-sm">Справа № 01 · </span><span id="case-timer">00:00</span></div>
+          </div>
+        </button>
       </div>
 
       <nav class="desktop-nav" aria-label="Розділи розслідування">
@@ -290,12 +317,15 @@
 
             <div class="interrogation-controls">
               <div class="controls-section">
-                <div class="controls-label">Запитання</div>
+                <div class="controls-head-row">
+                  <div class="controls-label" id="questions-label">Запитання</div>
+                  <button id="toggle-questions-btn" class="toggle-q-btn" type="button">▾ Згорнути</button>
+                </div>
                 <div id="questions-list" class="questions-list"></div>
               </div>
               <div class="controls-section present-row">
                 <button id="open-present-btn" class="btn btn-crimson" type="button">
-                  ⚡ Пред’явити доказ на стіл
+                  ⚡ Пред’явити доказ
                 </button>
               </div>
             </div>
@@ -420,10 +450,24 @@
     </div>
   </div>
 
+  <!-- МОДАЛКА ПОВНОГО РОЗБОРУ НОЧІ (ПІСЛЯ ПЕРЕМОГИ) -->
+  <div id="reconstruction-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="recon-title">
+    <div class="modal-box modal-lg">
+      <div class="modal-head">
+        <div>
+          <span class="eyebrow">СЕКРЕТНИЙ АРХІВ · РОЗКРИТА СПРАВА</span>
+          <h3 id="recon-title">Повний розбір ночі 14 листопада</h3>
+        </div>
+        <button id="close-recon-btn" class="close-btn" type="button" aria-label="Закрити">✕</button>
+      </div>
+      <div id="recon-body" class="recon-list"></div>
+    </div>
+  </div>
+
   <!-- СПОВІЩЕННЯ ПРО НОВИЙ ДОКАЗ (TOAST) -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script src="data.js?v=18"></script>
-  <script src="app.js?v=18"></script>
+  <script src="data.js?v=19"></script>
+  <script src="app.js?v=19"></script>
 </body>
 </html>
