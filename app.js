@@ -544,7 +544,7 @@
                 <div class="ios-widget-temp">4°</div>
               </div>
               <div class="ios-widget-foot">
-                <span>🌧️ Сильний дощ (20:30–00:10)</span>
+                <span>🌧️ Сильний дощ</span>
                 <span>В: 6° · Н: 2°</span>
               </div>
             </div>
@@ -930,7 +930,7 @@
             <div class="ios-accessory-tile active-tile">
               <div style="font-size:1.25rem;">🔊</div>
               <strong>Marshall Acton II</strong>
-              <small>Loop · 75% (22:16)</small>
+              <small>У мережі · Кв. 404</small>
             </div>
           </div>
           <div class="smart-log-box">
@@ -1148,16 +1148,17 @@
 
   function renderPhoneGuideProgress() {
     const box = document.getElementById("phone-progress-box");
+    const chatsDone = ["ev_chat_marko", "ev_chat_olena_sms", "ev_chat_daryna"].filter((id) => hasEvidence(id)).length;
+    const notesDone = ["ev_vault_1910", "ev_vault_4827"].filter((id) => hasEvidence(id)).length;
     const items = [
-      { label: "Листування та голосові з чатів", ok: hasEvidence("ev_chat_marko") && hasEvidence("ev_chat_olena_sms") && hasEvidence("ev_chat_daryna") },
-      { label: "Знімки й креслення з Галереї", ok: hasEvidence("ev_gallery_clues") },
-      { label: "Лог Wi-Fi та колонки («Розумний дім»)", ok: hasEvidence("ev_smart_speaker") },
-      { label: "Сейф нотаток #1 («Східний — Особисте»)", ok: hasEvidence("ev_vault_1910") },
-      { label: "Сейф нотаток #2 («Телеметрія_Оригінал»)", ok: hasEvidence("ev_vault_4827") }
+      { label: "Повідомлення (збережено діалогів)", status: `${chatsDone} / 3`, ok: chatsDone === 3 },
+      { label: "Фото (архів знімків)", status: hasEvidence("ev_gallery_clues") ? "✓" : "0 / 1", ok: hasEvidence("ev_gallery_clues") },
+      { label: "Дім (журнал пристроїв)", status: hasEvidence("ev_smart_speaker") ? "✓" : "0 / 1", ok: hasEvidence("ev_smart_speaker") },
+      { label: "Захищені нотатки", status: `${notesDone} / 2`, ok: notesDone === 2 }
     ];
     box.innerHTML = items
       .map(
-        (it) => `<div class="progress-item ${it.ok ? "ok" : ""}"><span>${escapeHtml(it.label)}</span><strong>${it.ok ? "✓ Готово" : "Не завершено"}</strong></div>`
+        (it) => `<div class="progress-item ${it.ok ? "ok" : ""}"><span>${escapeHtml(it.label)}</span><strong>${it.status}</strong></div>`
       )
       .join("");
   }
@@ -1209,12 +1210,12 @@
         <p>${escapeHtml(DATA.evidence.ev_police_report.detail)}</p>
       </div>
       <div class="extra-file-card ${hasAlibi ? "unlocked" : ""}">
-        <strong>${hasAlibi ? "⛽ Квитанція АЗС OKKO — Алібі Олени (00:28)" : "🔒 Додаткова перевірка алібі (ще не отримано)"}</strong>
-        <p>${hasAlibi ? escapeHtml(DATA.evidence.ev_olena_alibi.detail) : "Відкриється під час допиту, коли пред’явиш переконливі докази щодо подій 00:42 / 01:22."}</p>
+        <strong>${hasAlibi ? "⛽ Квитанція АЗС OKKO — Алібі Олени (00:28)" : "🔒 Додатковий матеріал № 1"}</strong>
+        <p>${hasAlibi ? escapeHtml(DATA.evidence.ev_olena_alibi.detail) : "Файл ще не отримано. Може з’явитися під час подальшого розслідування."}</p>
       </div>
       <div class="extra-file-card ${hasDvr ? "unlocked" : ""}">
-        <strong>${hasDvr ? "💻 Технічний лог відеореєстратора ЖК (SSH 22:09)" : "🔒 Технічний лог серверів камер ЖК (ще не отримано)"}</strong>
-        <p>${hasDvr ? escapeHtml(DATA.evidence.ev_dvr_log.detail) : "Відкриється під час допиту, коли притиснеш фактами людину, пов’язану з безпекою забудовника."}</p>
+        <strong>${hasDvr ? "💻 Технічний лог відеореєстратора ЖК (SSH 22:09)" : "🔒 Додатковий матеріал № 2"}</strong>
+        <p>${hasDvr ? escapeHtml(DATA.evidence.ev_dvr_log.detail) : "Файл ще не отримано. Може з’явитися під час подальшого розслідування."}</p>
       </div>
     `;
   }
@@ -1229,7 +1230,7 @@
             <img src="${f.image}" alt="Камера ${escapeHtml(f.time)}" />
             <div class="cctv-thumb-meta">
               <span>${escapeHtml(f.time)}</span>
-              <span>${f.analysis ? (solved ? "✅" : "🎯") : "•"}</span>
+              <span>${solved ? "✅" : ""}</span>
             </div>
           </button>
         `;
@@ -1249,7 +1250,7 @@
     const viewer = document.getElementById("cctv-viewer");
     const hasAnalysis = Boolean(frame.analysis);
     const isSolved = hasAnalysis && hasEvidence(frame.analysis.evidenceId);
-    const armed = hasAnalysis && !isSolved;
+    const armed = !isSolved;
 
     const markersHtml = isSolved
       ? frame.analysis.markers
@@ -1265,22 +1266,20 @@
       : "";
 
     let bottomHtml = "";
-    if (hasAnalysis) {
-      if (isSolved) {
-        bottomHtml = `
-          <div class="forensic-confirmed">
-            <strong>✓ ЕКСПЕРТИЗА ПІДТВЕРДЖЕНА:</strong> ${escapeHtml(frame.analysis.foundText)}
-          </div>
-        `;
-      } else {
-        bottomHtml = `
-          <div class="forensic-box">
-            <h4>🎯 Режим криміналіста — знайди доказ на кадрі!</h4>
-            <p>${escapeHtml(frame.analysis.instruction)}</p>
-            <div id="forensic-feedback" class="forensic-feedback"></div>
-          </div>
-        `;
-      }
+    if (isSolved) {
+      bottomHtml = `
+        <div class="forensic-confirmed">
+          <strong>✓ ЕКСПЕРТИЗА ПІДТВЕРДЖЕНА:</strong> ${escapeHtml(frame.analysis.foundText)}
+        </div>
+      `;
+    } else {
+      bottomHtml = `
+        <div class="forensic-box">
+          <h4>🔎 Вільний огляд кадру</h4>
+          <p>Якщо помічаєш на зображенні підозрілу деталь або нестиковку — клікни прямо по ній на кадрі (також зручно порівнювати 2 кадри поруч).</p>
+          <div id="forensic-feedback" class="forensic-feedback"></div>
+        </div>
+      `;
     }
 
     viewer.innerHTML = `
@@ -1308,9 +1307,11 @@
         const rect = screenEl.getBoundingClientRect();
         const xPct = ((e.clientX - rect.left) / rect.width) * 100;
         const yPct = ((e.clientY - rect.top) / rect.height) * 100;
-        const hit = frame.analysis.hitBoxes.some(
-          (b) => xPct >= b.x1 && xPct <= b.x2 && yPct >= b.y1 && yPct <= b.y2
-        );
+        const hit =
+          hasAnalysis &&
+          frame.analysis.hitBoxes.some(
+            (b) => xPct >= b.x1 && xPct <= b.x2 && yPct >= b.y1 && yPct <= b.y2
+          );
 
         if (hit) {
           SFX.forensicHit();
@@ -1326,7 +1327,11 @@
           screenEl.appendChild(miss);
           setTimeout(() => miss.remove(), 920);
           const fb = document.getElementById("forensic-feedback");
-          if (fb) fb.textContent = `✕ ${frame.analysis.missHint}`;
+          if (fb) {
+            fb.textContent = hasAnalysis
+              ? `✕ ${frame.analysis.missHint}`
+              : "✕ На цьому кадрі аномалій не зафіксовано. Спробуй уважно оглянути інші записи або порівняти кадри поруч.";
+          }
         }
       });
     }
