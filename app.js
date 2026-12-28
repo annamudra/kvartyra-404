@@ -2321,7 +2321,8 @@
     photos: `<svg viewBox="0 0 36 36" width="36" height="36"><rect x="15.5" y="4" width="5" height="12" rx="2.5" fill="#ff9f0a"/><rect x="15.5" y="20" width="5" height="12" rx="2.5" fill="#5e5ce6"/><rect x="4" y="15.5" width="12" height="5" rx="2.5" fill="#30d158"/><rect x="20" y="15.5" width="12" height="5" rx="2.5" fill="#ff375f"/><rect x="15.5" y="4" width="5" height="12" rx="2.5" fill="#ff453a" transform="rotate(45 18 18)" opacity="0.88"/><rect x="15.5" y="4" width="5" height="12" rx="2.5" fill="#ffd60a" transform="rotate(-45 18 18)" opacity="0.88"/><rect x="15.5" y="4" width="5" height="12" rx="2.5" fill="#32ade6" transform="rotate(135 18 18)" opacity="0.88"/><rect x="15.5" y="4" width="5" height="12" rx="2.5" fill="#bf5af2" transform="rotate(-135 18 18)" opacity="0.88"/></svg>`,
     notes: `<div class="ios-notes-top"></div><div class="ios-notes-lines"><span></span><span></span><span></span></div>`,
     home: `<svg viewBox="0 0 32 32" width="30" height="30" fill="#fff"><path d="M16 5.5 5.5 14.2a1 1 0 0 0 .6 1.8H8v9a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 24 25v-9h1.9a1 1 0 0 0 .6-1.8L16 5.5Zm0 6.7 4.5 3.8V23h-9v-7l4.5-3.8Z"/></svg>`,
-    phone: `<svg viewBox="0 0 32 32" width="28" height="28" fill="#fff"><path d="M10.7 6.8c.5-.4 1.3-.3 1.7.2l2.3 3c.4.5.3 1.2-.1 1.7l-1.5 1.3c-.3.3-.4.8-.2 1.2 1 2 2.9 3.9 4.9 4.9.4.2.9.1 1.2-.2l1.3-1.5c.5-.4 1.2-.5 1.7-.1l3 2.3c.5.4.6 1.2.2 1.7l-1.2 1.6c-.9 1.2-2.4 1.7-3.9 1.3-5.2-1.4-10.7-6.9-12.1-12.1-.4-1.5.1-3 1.3-3.9l1.4-1.4Z"/></svg>`
+    phone: `<svg viewBox="0 0 32 32" width="28" height="28" fill="#fff"><path d="M10.7 6.8c.5-.4 1.3-.3 1.7.2l2.3 3c.4.5.3 1.2-.1 1.7l-1.5 1.3c-.3.3-.4.8-.2 1.2 1 2 2.9 3.9 4.9 4.9.4.2.9.1 1.2-.2l1.3-1.5c.5-.4 1.2-.5 1.7-.1l3 2.3c.5.4.6 1.2.2 1.7l-1.2 1.6c-.9 1.2-2.4 1.7-3.9 1.3-5.2-1.4-10.7-6.9-12.1-12.1-.4-1.5.1-3 1.3-3.9l1.4-1.4Z"/></svg>`,
+    calendar: `<div class="ios-cal-icon"><span class="ios-cal-icon-day">ЧТ</span><span class="ios-cal-icon-num">14</span></div>`
   };
 
   function renderPhone() {
@@ -2395,6 +2396,11 @@
                 <span class="ios-badge">3</span>
                 <span class="ios-app-label">Телефон</span>
               </button>
+
+              <button class="ios-app-btn" data-app="calendar" type="button">
+                <span class="ios-squircle app-calendar">${IOS_ICONS.calendar}</span>
+                <span class="ios-app-label">Календар</span>
+              </button>
             </div>
           </div>
 
@@ -2438,6 +2444,8 @@
       renderPhoneNotes(screen);
     } else if (state.phoneView === "smarthome") {
       renderPhoneSmartHome(screen);
+    } else if (state.phoneView === "calendar") {
+      renderPhoneCalendar(screen);
     }
 
     renderPhoneGuideProgress();
@@ -3161,6 +3169,68 @@
     screen.querySelector("#photo-next").addEventListener("click", () => {
       SFX.pinKey();
       state.phoneSubId = nextPhoto.id;
+      saveState();
+      renderPhone();
+    });
+  }
+
+  function renderPhoneCalendar(screen) {
+    const events = CASE_DATA.phone.calendar || [];
+    const grouped = [];
+    events.forEach((ev) => {
+      let group = grouped.find((g) => g.month === ev.month);
+      if (!group) {
+        group = { month: ev.month, items: [] };
+        grouped.push(group);
+      }
+      group.items.push(ev);
+    });
+
+    screen.innerHTML = `
+      <div class="ios-app-shell">
+        <div class="ios-navbar">
+          <button class="ios-back-link" id="p-back-home" type="button">‹ Додому</button>
+          <div class="ios-nav-title">Календар</div>
+          <span class="ios-nav-spacer"></span>
+        </div>
+        <div class="ios-app-body">
+          <div class="ios-cal-header">
+            <div class="ios-cal-today">ЧЕТВЕР, 14 ЛИСТОПАДА</div>
+            <div class="ios-cal-sub">Події та пам’ятні дати</div>
+          </div>
+          ${grouped
+            .map(
+              (group) => `
+            <div class="ios-cal-month-label">${escapeHtml(group.month)}</div>
+            <div class="ios-cal-list">
+              ${group.items
+                .map(
+                  (ev) => `
+                <div class="ios-cal-card">
+                  <div class="ios-cal-date">
+                    <span class="ios-cal-wd">${escapeHtml(ev.weekday)}</span>
+                    <span class="ios-cal-dn">${escapeHtml(ev.day)}</span>
+                  </div>
+                  <div class="ios-cal-bar" style="background:${ev.color};"></div>
+                  <div class="ios-cal-info">
+                    <div class="ios-cal-title">${escapeHtml(ev.title)}</div>
+                    <div class="ios-cal-time">${escapeHtml(ev.time)}</div>
+                    ${ev.note ? `<div class="ios-cal-note">${escapeHtml(ev.note)}</div>` : ""}
+                  </div>
+                </div>
+              `
+                )
+                .join("")}
+            </div>
+          `
+            )
+            .join("")}
+        </div>
+      </div>
+    `;
+
+    screen.querySelector("#p-back-home").addEventListener("click", () => {
+      state.phoneView = "home";
       saveState();
       renderPhone();
     });
