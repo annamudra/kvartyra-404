@@ -2576,6 +2576,79 @@ button {
   transform: translateY(-1px);
 }
 
+/* iPhone Lock Passcode Screen (поверх розмитих шпалер) */
+.ios-lock-passcode {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 20px 14px;
+  background: rgba(8, 12, 22, 0.44);
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
+}
+
+.lock-pass-lock {
+  font-size: 1.25rem;
+  opacity: 0.9;
+  margin-bottom: 10px;
+}
+
+.lock-pass-title {
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+  margin-bottom: 16px;
+}
+
+.lock-pass-error {
+  min-height: 20px;
+  font-size: 0.76rem;
+  color: #ff8a80;
+  margin-bottom: 14px;
+  text-align: center;
+}
+
+.lock-pin-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 66px);
+  gap: 12px 18px;
+  justify-content: center;
+}
+
+.lock-pin-keypad .pin-key {
+  width: 66px;
+  height: 66px;
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+}
+
+.lock-pin-keypad .pin-key:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.lock-pin-keypad .pin-key.action {
+  background: transparent;
+  backdrop-filter: none;
+  border-color: transparent;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.lock-pin-keypad .pin-key.action:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.phone-relock-btn {
+  margin-top: 12px;
+  width: 100%;
+  font-size: 0.8rem;
+}
+
 /* Apple Phone: Segmented Filter, Info Circle, Contact Sheet & Tab Bar */
 .ios-segmented {
   display: inline-flex;

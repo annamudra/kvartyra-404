@@ -15,7 +15,7 @@
       collectedEvidence: ["ev_box_note", "ev_police_report"],
       inspectedZones: [],
       selectedZone: null,
-      phoneUnlocked: false,
+      phonePasscodeUnlocked: false,
       phoneView: "home",
       phoneSubId: null,
       callFilter: "all",
@@ -50,6 +50,9 @@
 
   let state = loadState();
   let pinBuffer = "";
+  let lockPinBuffer = "";
+  let lockStep = "notifications"; // "notifications" | "passcode"
+  let pendingLockApp = null;
   let selectedBoardNode = null;
   let rainAudio = null;
   let sfxCtx = null;
@@ -534,12 +537,16 @@
   function renderPhone() {
     const screen = document.getElementById("phone-screen");
     const device = document.querySelector(".phone-device");
-    const showWallpaper = !state.phoneUnlocked || state.phoneView === "home";
+    const showWallpaper = !state.phonePasscodeUnlocked || state.phoneView === "home";
     if (device) device.classList.toggle("is-home", showWallpaper);
 
-    if (!state.phoneUnlocked) {
+    if (!state.phonePasscodeUnlocked) {
       stopVoicePlayback();
-      renderPhoneLockScreen(screen);
+      if (lockStep === "passcode") {
+        renderPhonePasscodeScreen(screen);
+      } else {
+        renderPhoneLockScreen(screen);
+      }
       renderPhoneGuideProgress();
       return;
     }
@@ -646,11 +653,36 @@
     renderPhoneGuideProgress();
   }
 
+  function openLockPasscode(targetApp = null) {
+    SFX.pinKey();
+    pendingLockApp = targetApp;
+    lockStep = "passcode";
+    lockPinBuffer = "";
+    renderPhone();
+  }
+
   function unlockPhone(targetApp = null) {
     SFX.pinUnlock();
-    state.phoneUnlocked = true;
-    state.phoneView = targetApp || "home";
+    state.phonePasscodeUnlocked = true;
+    state.phoneView = targetApp || pendingLockApp || "home";
     state.phoneSubId = null;
+    lockStep = "notifications";
+    lockPinBuffer = "";
+    pendingLockApp = null;
+    saveState();
+    showToast("iPHONE РОЗБЛОКОВАНО", "Доступ до резервного смартфона Соломії відкрито.");
+    renderPhone();
+  }
+
+  function lockPhone() {
+    SFX.pinKey();
+    stopVoicePlayback();
+    state.phonePasscodeUnlocked = false;
+    state.phoneView = "home";
+    state.phoneSubId = null;
+    lockStep = "notifications";
+    lockPinBuffer = "";
+    pendingLockApp = null;
     saveState();
     renderPhone();
   }
@@ -690,16 +722,93 @@
 
         <div class="lock-bottom-actions">
           <span class="lock-round-btn" aria-hidden="true">🔦</span>
-          <button id="unlock-iphone-btn" class="lock-unlock-btn" type="button">🔓 Відкрити iPhone</button>
+          <button id="unlock-iphone-btn" class="lock-unlock-btn" type="button">🔓 Ввести код допуску</button>
           <span class="lock-round-btn" aria-hidden="true">📷</span>
         </div>
       </div>
     `;
 
-    screen.querySelector("#unlock-iphone-btn").addEventListener("click", () => unlockPhone("home"));
+    screen.querySelector("#unlock-iphone-btn").addEventListener("click", () => openLockPasscode("home"));
     screen.querySelectorAll("[data-lock-open]").forEach((btn) => {
-      btn.addEventListener("click", () => unlockPhone(btn.dataset.lockOpen));
+      btn.addEventListener("click", () => openLockPasscode(btn.dataset.lockOpen));
     });
+  }
+
+  function renderPhonePasscodeScreen(screen) {
+    const keypadKeys = [
+      { k: "1", abc: "" }, { k: "2", abc: "ABC" }, { k: "3", abc: "DEF" },
+      { k: "4", abc: "GHI" }, { k: "5", abc: "JKL" }, { k: "6", abc: "MNO" },
+      { k: "7", abc: "PQRS" }, { k: "8", abc: "TUV" }, { k: "9", abc: "WXYZ" },
+      { k: "BACK", abc: "", action: true, label: "Назад" },
+      { k: "0", abc: "" },
+      { k: "⌫", abc: "", action: true, label: "Стерти" }
+    ];
+
+    screen.innerHTML = `
+      <div class="ios-lock-passcode">
+        <div class="lock-pass-lock">🔒</div>
+        <div class="lock-pass-title">Введіть код допуску</div>
+        <div id="lock-pin-dots" class="pin-dots">
+          ${[0, 1, 2, 3].map((i) => `<div class="pin-dot ${lockPinBuffer[i] ? "filled" : ""}"></div>`).join("")}
+        </div>
+        <div id="lock-pin-error" class="lock-pass-error"></div>
+        <div class="lock-pin-keypad">
+          ${keypadKeys
+            .map((item) =>
+              item.action
+                ? `<button class="pin-key action" data-lock-key="${item.k}" type="button">${item.label}</button>`
+                : `<button class="pin-key" data-lock-key="${item.k}" type="button"><span class="pin-key-num">${item.k}</span>${item.abc ? `<span class="pin-key-abc">${item.abc}</span>` : ""}</button>`
+            )
+            .join("")}
+        </div>
+      </div>
+    `;
+
+    screen.querySelectorAll("[data-lock-key]").forEach((btn) => {
+      btn.addEventListener("click", () => handleLockPinKey(btn.dataset.lockKey));
+    });
+  }
+
+  function handleLockPinKey(key) {
+    const errEl = document.getElementById("lock-pin-error");
+    if (key === "BACK") {
+      SFX.pinKey();
+      lockStep = "notifications";
+      lockPinBuffer = "";
+      pendingLockApp = null;
+      renderPhone();
+      return;
+    }
+    if (key === "⌫") {
+      SFX.pinKey();
+      lockPinBuffer = lockPinBuffer.slice(0, -1);
+      renderPhone();
+      return;
+    }
+    if (lockPinBuffer.length >= 4) return;
+    SFX.pinKey();
+    lockPinBuffer += key;
+
+    const dots = document.querySelectorAll("#lock-pin-dots .pin-dot");
+    dots.forEach((d, idx) => {
+      d.classList.toggle("filled", idx < lockPinBuffer.length);
+    });
+
+    if (lockPinBuffer.length === 4) {
+      const expected = DATA.phone.passcode || "2703";
+      if (lockPinBuffer === expected) {
+        setTimeout(() => unlockPhone(pendingLockApp || "home"), 140);
+      } else {
+        SFX.pinError();
+        const dotsWrap = document.getElementById("lock-pin-dots");
+        if (dotsWrap) dotsWrap.classList.add("shake");
+        if (errEl) errEl.textContent = "Неправильний код допуску";
+        setTimeout(() => {
+          lockPinBuffer = "";
+          renderPhone();
+        }, 560);
+      }
+    }
   }
 
   function renderPhoneChats(screen) {
@@ -1497,8 +1606,12 @@
   }
 
   function goPhoneHome() {
-    if (!state.phoneUnlocked) {
-      unlockPhone("home");
+    if (!state.phonePasscodeUnlocked) {
+      if (lockStep === "notifications") {
+        openLockPasscode("home");
+      } else {
+        handleLockPinKey("BACK");
+      }
       return;
     }
     stopVoicePlayback();
@@ -1514,16 +1627,26 @@
     const chatsDone = ["ev_chat_marko", "ev_chat_olena_sms", "ev_chat_daryna"].filter((id) => hasEvidence(id)).length;
     const notesDone = ["ev_vault_1910", "ev_vault_4827"].filter((id) => hasEvidence(id)).length;
     const items = [
+      { label: "Доступ до пристрою", status: state.phonePasscodeUnlocked ? "🔓 Відкрито" : "🔒 Заблоковано", ok: state.phonePasscodeUnlocked },
       { label: "Повідомлення (збережено діалогів)", status: `${chatsDone} / 3`, ok: chatsDone === 3 },
       { label: "Фото (архів знімків)", status: hasEvidence("ev_gallery_clues") ? "✓" : "0 / 1", ok: hasEvidence("ev_gallery_clues") },
       { label: "Дім (журнал пристроїв)", status: hasEvidence("ev_smart_speaker") ? "✓" : "0 / 1", ok: hasEvidence("ev_smart_speaker") },
       { label: "Захищені нотатки", status: `${notesDone} / 2`, ok: notesDone === 2 }
     ];
-    box.innerHTML = items
-      .map(
-        (it) => `<div class="progress-item ${it.ok ? "ok" : ""}"><span>${escapeHtml(it.label)}</span><strong>${it.status}</strong></div>`
-      )
-      .join("");
+    box.innerHTML =
+      items
+        .map(
+          (it) => `<div class="progress-item ${it.ok ? "ok" : ""}"><span>${escapeHtml(it.label)}</span><strong>${it.status}</strong></div>`
+        )
+        .join("") +
+      (state.phonePasscodeUnlocked
+        ? `<button id="relock-phone-btn" class="btn btn-secondary btn-sm phone-relock-btn" type="button">🔒 Заблокувати екран iPhone</button>`
+        : "");
+
+    const relockBtn = box.querySelector("#relock-phone-btn");
+    if (relockBtn) {
+      relockBtn.addEventListener("click", lockPhone);
+    }
   }
 
   // ==========================================================================
@@ -2600,10 +2723,22 @@
   // РОЗУМНА БЕЗСПОЙЛЕРНА ПІДКАЗКА
   // ==========================================================================
   function getDynamicHint() {
+    if (state.activeTab === "phone" && !state.phonePasscodeUnlocked) {
+      return {
+        title: "Як розблокувати резервний iPhone?",
+        text: "Коли детектив бере в руки чужий телефон із 4-значним кодом, перше, що варто перевірити — анкетні дані власниці. Відкрий «Поліцейський рапорт № 404/11» у Блокноті (або в розділі «Камери → Додаткові файли») і зверни увагу на дату народження Соломії (формат ДДММ)."
+      };
+    }
     if (state.inspectedZones.length < DATA.apartmentHotspots.length) {
       return {
         title: "Оглянь квартиру № 404 до кінця",
         text: `Ти оглянула ${state.inspectedZones.length} із ${DATA.apartmentHotspots.length} зон у квартирі. Зазирни на кожну підсвічену точку — особливо біля дивана, столу й передпокою.`
+      };
+    }
+    if (!state.phonePasscodeUnlocked) {
+      return {
+        title: "Розблокуй резервний iPhone Соломії",
+        text: "Перейди у вкладку «Телефон». Щоб підібрати 4-значний код допуску, перевір анкетні дані Соломії у «Поліцейському рапорті № 404/11» (Блокнот → Докази) — зверни увагу на день і місяць народження (ДДММ)."
       };
     }
     if (!hasEvidence("ev_chat_marko") || !hasEvidence("ev_chat_olena_sms") || !hasEvidence("ev_chat_daryna")) {
@@ -2704,6 +2839,10 @@
     localStorage.removeItem("kvartyra404_save_v1");
     state = defaultState();
     state.unlockedEndings = savedEndings;
+    pinBuffer = "";
+    lockPinBuffer = "";
+    lockStep = "notifications";
+    pendingLockApp = null;
     selectedBoardNode = null;
     saveState();
     updateCounters();
@@ -2870,6 +3009,18 @@
         });
         if (state.started) {
           document.getElementById("catalog-overlay").classList.add("hidden");
+        }
+        return;
+      }
+
+      // Підтримка введення коду iPhone з фізичної клавіатури
+      const activeTag = document.activeElement && document.activeElement.tagName;
+      if (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") return;
+      if (state.activeTab === "phone" && !state.phonePasscodeUnlocked && lockStep === "passcode") {
+        if (/^[0-9]$/.test(e.key)) {
+          handleLockPinKey(e.key);
+        } else if (e.key === "Backspace") {
+          handleLockPinKey("⌫");
         }
       }
     });
