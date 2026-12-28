@@ -520,8 +520,8 @@ window.CASE_DATA = {
               <div class="paper-crease bp-fold-v"></div>
               <div class="paper-crease"></div>
               <div class="bp-real-head">
-                <span>АРХІВ ТЕХНАГЛЯДУ · АРКУШ 04/Б</span>
-                <span>М 1:100 · ФУНДАМЕНТНА ПЛИТА</span>
+                <span>ТЕХНАГЛЯД · АРКУШ 04/Б</span>
+                <span>М 1:100 · ФУНДАМЕНТ</span>
               </div>
               <svg class="bp-svg-drawing" viewBox="0 0 360 175" xmlns="http://www.w3.org/2000/svg">
                 <defs>

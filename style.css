@@ -1907,6 +1907,9 @@ button {
   font-weight: 600;
   color: #fff;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+  background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.78));
+  margin: 0 -6px -6px;
+  padding: 12px 6px 5px;
 }
 
 .ios-photos-footer {
@@ -1951,12 +1954,16 @@ button {
 }
 
 .ios-photo-toolbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 10px 18px;
   border-top: 0.5px solid rgba(255, 255, 255, 0.14);
-  background: rgba(18, 18, 20, 0.92);
+  background: rgba(18, 18, 20, 0.95);
+  backdrop-filter: blur(14px);
 }
 
 .ios-tool-btn {
@@ -2141,8 +2148,10 @@ button {
 .bp-real-head {
   display: flex;
   justify-content: space-between;
+  gap: 6px;
   font-family: var(--font-mono);
-  font-size: 0.58rem;
+  font-size: 0.52rem;
+  white-space: nowrap;
   color: #8cc4ff;
   margin-bottom: 6px;
 }
