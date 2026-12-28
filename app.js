@@ -1668,6 +1668,15 @@
     if (!q) return;
     SFX.pinKey();
     state.askedQuestions[qid] = true;
+    let answerText = q.answer;
+    if (q.answerAfterBreak) {
+      for (const [bId, altText] of Object.entries(q.answerAfterBreak)) {
+        if (state.brokenConfrontations[bId]) {
+          answerText = altText;
+          break;
+        }
+      }
+    }
     state.dialogueHistory[suspect.id].push({
       kind: "detective",
       speaker: "ТИ (ДЕТЕКТИВ)",
@@ -1676,7 +1685,7 @@
     state.dialogueHistory[suspect.id].push({
       kind: "suspect",
       speaker: suspect.name,
-      text: q.answer
+      text: answerText
     });
     saveState();
     updateCounters();
@@ -1751,10 +1760,18 @@
 
     if (match) {
       const alreadyBroken = Boolean(state.brokenConfrontations[match.id]);
+      let reactionText =
+        (match.reactionsByEvidence && match.reactionsByEvidence[evidenceId]) || match.reaction;
+      if (match.afterBreak) {
+        for (const [bId, map] of Object.entries(match.afterBreak)) {
+          if (state.brokenConfrontations[bId] && map[evidenceId]) {
+            reactionText = map[evidenceId];
+            break;
+          }
+        }
+      }
       state.brokenConfrontations[match.id] = true;
       SFX.contradictionBoom();
-      const reactionText =
-        (match.reactionsByEvidence && match.reactionsByEvidence[evidenceId]) || match.reaction;
       state.dialogueHistory[suspect.id].push({
         kind: "breakthrough",
         speaker: `💥 ВИКРИТТЯ: ${match.title.toUpperCase()} · ${suspect.name}`,
