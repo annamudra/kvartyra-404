@@ -192,6 +192,160 @@ button {
   margin-bottom: 18px;
 }
 
+.prologue-top-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.prologue-top-row .case-stamp {
+  margin-bottom: 0;
+}
+
+.prologue-step-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border);
+}
+
+.prologue-tab {
+  padding: 6px 12px;
+  border-radius: 7px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.prologue-tab:hover {
+  color: var(--text);
+}
+
+.prologue-tab.active {
+  background: var(--amber-soft);
+  color: #f8d48b;
+}
+
+.police-dossier-sheet {
+  background: linear-gradient(175deg, #f3efe6 0%, #e7e1d3 100%);
+  color: #191c22;
+  border-radius: 14px;
+  padding: 20px 22px;
+  border: 1px solid #cfc6b2;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+  margin-bottom: 14px;
+}
+
+.police-sheet-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 2px solid #2b3547;
+}
+
+.police-sheet-org {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  color: #4f596b;
+  margin-bottom: 3px;
+}
+
+.police-sheet-head h2 {
+  font-family: var(--font-serif);
+  font-size: 1.45rem;
+  color: #121721;
+  line-height: 1.15;
+}
+
+.police-closed-stamp {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #9e2626;
+  border: 2px solid #9e2626;
+  padding: 4px 9px;
+  border-radius: 5px;
+  transform: rotate(-2deg);
+}
+
+.police-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: rgba(25, 34, 52, 0.06);
+  margin-bottom: 14px;
+}
+
+.police-meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.police-meta-item span {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  color: #5b6577;
+}
+
+.police-meta-item strong {
+  font-size: 0.88rem;
+  color: #131822;
+}
+
+.police-facts-label {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #2f3b52;
+  margin-bottom: 8px;
+}
+
+.police-facts-block ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: #222833;
+  margin-bottom: 14px;
+}
+
+.police-facts-block li {
+  padding-left: 12px;
+  border-left: 2px solid #9e8f75;
+}
+
+.police-verdict-line {
+  padding-top: 10px;
+  border-top: 1px dashed #a99f8c;
+  font-size: 0.84rem;
+  color: #3e4552;
+}
+
+.prologue-report-note {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  margin-bottom: 16px;
+}
+
 .prologue-grid {
   display: grid;
   grid-template-columns: 240px 1fr;
@@ -4177,6 +4331,7 @@ button {
   .catalog-grid { grid-template-columns: 1fr; }
 
   .cctv-thumbs { display: grid; grid-template-columns: repeat(2, 1fr); }
+  .prologue-photo-wrap { max-width: 240px; margin: 0 auto; }
   .suspect-selector { grid-template-columns: repeat(2, 1fr); }
   .compare-grid { grid-template-columns: 1fr; }
   .board-grid { grid-template-columns: repeat(2, 1fr); gap: 26px 12px; }
@@ -4213,6 +4368,8 @@ button {
   .prologue-card,
   .catalog-shell { padding: 20px 16px; }
   .catalog-head h1 { font-size: 1.6rem; }
+  .police-meta-grid { grid-template-columns: 1fr; }
+  .police-dossier-sheet { padding: 16px 14px; }
   .prologue-photo-wrap { max-width: 220px; margin: 0 auto; }
   .prologue-body h1 { font-size: 1.75rem; }
   .hide-sm { display: none; }

@@ -350,7 +350,10 @@
   }
 
   function updateCounters() {
+    const totalEv = Object.keys(DATA.evidence).length;
     document.getElementById("evidence-count").textContent = state.collectedEvidence.length;
+    const totalEl = document.getElementById("evidence-total");
+    if (totalEl) totalEl.textContent = String(totalEv);
     document.getElementById("zones-found-count").textContent =
       `${state.inspectedZones.length} / ${DATA.apartmentHotspots.length}`;
 
@@ -435,7 +438,7 @@
           <div class="placeholder-icon">🔦</div>
           <h3>Оглянь кімнату</h3>
           <p>Досліджуй квартиру очима детектива: натискай прямо на предмети інтер’єру на фото — папери, техніку, меблі, двері та передпокій.</p>
-          <div class="mini-tip">Знайдені докази з’являться в картках під фото, у Блокноті та на Дошці зв’язків. Якщо застрягнеш — скористайся кнопкою «🔦 Ліхтарик».</div>
+          <div class="mini-tip">Рапорт поліції № 404/11 та записка з коробки вже у твоєму Блокноті (🔎 вгорі). Якщо застрягнеш у кімнаті — скористайся кнопкою «🔦 Ліхтарик».</div>
         </div>
       `;
       return;
@@ -1689,6 +1692,7 @@
     const extraEl = document.getElementById("extra-case-files");
     const hasAlibi = hasEvidence("ev_olena_alibi");
     const hasDvr = hasEvidence("ev_dvr_log");
+    const hasTraffic = hasEvidence("ev_traffic_cam");
 
     extraEl.innerHTML = `
       <div class="extra-file-card unlocked">
@@ -1702,6 +1706,10 @@
       <div class="extra-file-card ${hasDvr ? "unlocked" : ""}">
         <strong>${hasDvr ? "💻 Технічний журнал системи камер ЖК (вхід о 22:09)" : "🔒 Додатковий матеріал № 2"}</strong>
         <p>${hasDvr ? escapeHtml(DATA.evidence.ev_dvr_log.detail) : "Файл ще не отримано. Може з’явитися під час подальшого розслідування."}</p>
+      </div>
+      <div class="extra-file-card ${hasTraffic ? "unlocked" : ""}">
+        <strong>${hasTraffic ? "🛣️ Зведення камер «Безпечне місто» (Південний міст)" : "🔒 Додатковий матеріал № 3"}</strong>
+        <p>${hasTraffic ? escapeHtml(DATA.evidence.ev_traffic_cam.detail) : "Файл ще не отримано. Може з’явитися під час подальшого розслідування."}</p>
       </div>
     `;
   }
@@ -2046,6 +2054,10 @@
       speaker: suspect.name,
       text: answerText
     });
+    if (q.unlocksEvidence && !hasEvidence(q.unlocksEvidence)) {
+      collectEvidence(q.unlocksEvidence, true);
+      showToast("ОТРИМАНО НОВИЙ ФАЙЛ", DATA.evidence[q.unlocksEvidence].title);
+    }
     saveState();
     updateCounters();
     renderInterrogations(true);
@@ -2401,12 +2413,13 @@
   function renderVerdictForm() {
     const wrap = document.getElementById("verdict-form-wrap");
     const count = state.collectedEvidence.length;
+    const totalEv = Object.keys(DATA.evidence).length;
     const endingsUnlocked = (state.unlockedEndings || []).length;
     const canSeeRecon = state.solvedTrueEnding || (state.unlockedEndings || []).includes("true_ending");
     const warn =
       count < 12
-        ? `<div class="verdict-warn">⚠️ У тебе поки зібрано <strong>${count} із 20</strong> доказів. Ти можеш висунути звинувачення вже зараз, але ризикуєш пропустити вирішальний поворот!</div>`
-        : `<div class="verdict-warn" style="background:var(--green-soft); border-color:rgba(62,207,142,0.4); color:#b8f5d8;">✓ Зібрано <strong>${count} із 20</strong> доказів · Червоних ниток: <strong>${state.boardLinksFound.length} / 5</strong>. Ти готова скласти повну картину ночі 14 листопада!</div>`;
+        ? `<div class="verdict-warn">⚠️ У тебе поки зібрано <strong>${count} із ${totalEv}</strong> доказів. Ти можеш висунути звинувачення вже зараз, але ризикуєш пропустити вирішальний поворот!</div>`
+        : `<div class="verdict-warn" style="background:var(--green-soft); border-color:rgba(62,207,142,0.4); color:#b8f5d8;">✓ Зібрано <strong>${count} із ${totalEv}</strong> доказів · Червоних ниток: <strong>${state.boardLinksFound.length} / ${DATA.board.links.length}</strong>. Ти готова скласти повну картину ночі 14 листопада!</div>`;
 
     wrap.innerHTML = `
       <span class="eyebrow">ФІНАЛЬНЕ ВИКРИТТЯ · ПОТРІБНІ ТОЧНІ ВИСНОВКИ</span>
@@ -2486,20 +2499,17 @@
   function evaluateVerdict() {
     const ans = state.verdictDraft;
     const qs = DATA.verdict.questions;
+    const totalQs = qs.length;
+    const totalEv = Object.keys(DATA.evidence).length;
     const missing = qs.filter((q) => !ans[q.id]);
     if (missing.length > 0) {
       SFX.pinError();
-      showToast("НЕПОВНИЙ ЗВІТ", "Обери відповідь на всі 4 запитання вердикту.");
+      showToast("НЕПОВНИЙ ЗВІТ", `Обери відповідь на всі ${totalQs} запитань вердикту.`);
       return;
     }
 
     const c = DATA.verdict.correct;
-    const checks = [
-      ans.culprit === c.culprit,
-      ans.impostor === c.impostor,
-      ans.motive === c.motive,
-      ans.method === c.method
-    ];
+    const checks = qs.map((q) => ans[q.id] === c[q.id]);
     const score = checks.filter(Boolean).length;
 
     let endingKey = "wrong_villain";
@@ -2510,7 +2520,7 @@
     } else if (ans.culprit === "daryna") {
       endingKey = "red_coat_trap";
       rankLabel = "Пастка";
-    } else if (score === 4) {
+    } else if (score === totalQs) {
       endingKey = "true_ending";
       rankLabel = state.hintsUsed === 0 ? "Ранг S+ (Без підказок!)" : "Ранг S";
       state.solvedTrueEnding = true;
@@ -2533,9 +2543,9 @@
     const canSeeRecon = endingKey === "true_ending" || state.unlockedEndings.includes("true_ending");
     const shareText = [
       `🕵️‍♀️ Справа «Квартира № 404»`,
-      `🏆 Результат: ${rankLabel} (${score}/4) ${squares}`,
+      `🏆 Результат: ${rankLabel} (${score}/${totalQs}) ${squares}`,
       `⏱️ Час: ${formatTime(state.elapsedSeconds)} · 💡 Підказок: ${state.hintsUsed}`,
-      `🔎 Докази: ${state.collectedEvidence.length}/20 · 🧵 Нитки: ${state.boardLinksFound.length}/5 · ⚡ Викриття: ${Object.keys(state.brokenConfrontations).length}/9`,
+      `🔎 Докази: ${state.collectedEvidence.length}/${totalEv} · 🧵 Нитки: ${state.boardLinksFound.length}/${DATA.board.links.length} · ⚡ Викриття: ${Object.keys(state.brokenConfrontations).length}/9`,
       `Без спойлерів — спробуй розкрити справу теж:`,
       `https://annamudra.github.io/kvartyra-404/`
     ].join("\n");
@@ -2551,11 +2561,11 @@
         ${ending.story.map((p) => `<p>${escapeHtml(p)}</p>`).join("")}
       </div>
       <div class="ending-score">
-        <div>Точність: <strong>${score} / 4</strong></div>
+        <div>Точність: <strong>${score} / ${totalQs}</strong></div>
         <div>Час: <strong>${formatTime(state.elapsedSeconds)}</strong></div>
         <div>Підказок: <strong>${state.hintsUsed}</strong></div>
-        <div>Докази: <strong>${state.collectedEvidence.length} / 20</strong></div>
-        <div>Нитки: <strong>${state.boardLinksFound.length} / 5</strong></div>
+        <div>Докази: <strong>${state.collectedEvidence.length} / ${totalEv}</strong></div>
+        <div>Нитки: <strong>${state.boardLinksFound.length} / ${DATA.board.links.length}</strong></div>
         <div>Фінали: <strong>${state.unlockedEndings.length} / 5</strong></div>
       </div>
       <div class="share-card-box">
@@ -2639,7 +2649,7 @@
           </p>
           <div class="case-card-badges">
             <span class="case-mini-badge">⏱️ 20–40 хв</span>
-            <span class="case-mini-badge">🔎 ${state.collectedEvidence.length} / 20</span>
+            <span class="case-mini-badge">🔎 ${state.collectedEvidence.length} / ${Object.keys(DATA.evidence).length}</span>
             <span class="case-mini-badge gold">🏆 Фіналів: ${endingsCount} / 5</span>
           </div>
           <div class="case-card-actions">
@@ -2706,6 +2716,7 @@
       SFX.pinKey();
       document.getElementById("catalog-overlay").classList.add("hidden");
       if (!state.started) {
+        setPrologueStep("intro");
         document.getElementById("prologue-overlay").classList.remove("hidden");
       }
     });
@@ -2789,6 +2800,12 @@
         text: "Кривоніс заперечує, що був біля дому. Пред’яви йому записку-погрозу з-під килимка або журнал шлагбаума — колишній слідчий розкриє важливий технічний слід."
       };
     }
+    if (!hasEvidence("ev_traffic_cam")) {
+      return {
+        title: "Простеж маршрут сірого седана після 22:21",
+        text: "Сірий седан виїхав із паркінгу о 22:21, а Роман Кривоніс — колишній оперативник карного розшуку. Повернися до його допиту: там відкрилося нове питання про дорожні камери «Безпечного міста»."
+      };
+    }
     if (!state.brokenConfrontations["d_b2"]) {
       return {
         title: "Поклади на стіл Дарині знахідку із Сейфа",
@@ -2848,8 +2865,20 @@
     updateCounters();
     document.getElementById("case-timer").textContent = "00:00";
     switchTab("apartment");
+    setPrologueStep("intro");
     document.getElementById("prologue-overlay").classList.remove("hidden");
     showToast("НОВА ГРА", "Справу «Квартира № 404» розпочато спочатку.");
+  }
+
+  function setPrologueStep(step) {
+    const isReport = step === "report";
+    const introEl = document.getElementById("prologue-step-intro");
+    const reportEl = document.getElementById("prologue-step-report");
+    if (introEl) introEl.classList.toggle("hidden", isReport);
+    if (reportEl) reportEl.classList.toggle("hidden", !isReport);
+    document.querySelectorAll(".prologue-tab").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.pstep === step);
+    });
   }
 
   // ==========================================================================
@@ -2875,11 +2904,30 @@
       }
     }, 1000);
 
-    document.getElementById("start-case-btn").addEventListener("click", () => {
-      SFX.pinUnlock();
-      state.started = true;
-      saveState();
-      document.getElementById("prologue-overlay").classList.add("hidden");
+    document.querySelectorAll(".prologue-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        SFX.pinKey();
+        setPrologueStep(btn.dataset.pstep);
+      });
+    });
+
+    document.getElementById("prologue-next-report").addEventListener("click", () => {
+      SFX.pinKey();
+      setPrologueStep("report");
+    });
+
+    document.getElementById("prologue-back-intro").addEventListener("click", () => {
+      SFX.pinKey();
+      setPrologueStep("intro");
+    });
+
+    document.querySelectorAll(".js-enter-apartment").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        SFX.pinUnlock();
+        state.started = true;
+        saveState();
+        document.getElementById("prologue-overlay").classList.add("hidden");
+      });
     });
 
     document.querySelectorAll(".nav-tab, .mobile-tab").forEach((btn) => {
