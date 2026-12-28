@@ -475,14 +475,34 @@ window.CASE_DATA = {
         id: "photo_trauma",
         title: "Довідка травмпункту",
         date: "13 листопада · 14:45",
-        caption: "Знімок медичної довідки з травмпункту КМКЛ № 7",
+        location: "Київ · вул. Рейтарська",
+        exif: "iPhone 14 Pro · 24 мм ƒ/1.78 · ISO 250 · 1/60 с · HEIF",
+        caption: "Знімок медичної довідки на столі одразу після травмпункту.",
+        thumbClass: "thumb-trauma",
         html: `
-          <div class="doc-artifact doc-medical">
-            <div class="med-header">КНП «ТРАВМПУНКТ № 7» · м. КИЇВ</div>
-            <div class="med-row"><span>Пацієнтка:</span><strong>Кравчук Соломія Ігорівна (164 см)</strong></div>
-            <div class="med-row"><span>Дата огляду:</span><strong>13.11 · 14:30</strong></div>
-            <div class="med-row"><span>Діагноз:</span><strong>Розтягнення зв’язок правого гомілковостопного суглоба II ст.</strong></div>
-            <div class="med-rx">Призначено: жорсткий ортез на праву ногу (14 днів), спокій, мінімальна ходьба, уникати перенесення вантажів.</div>
+          <div class="real-photo-frame photo-bg-desk">
+            <div class="photo-paper-sheet paper-med">
+              <div class="paper-crease"></div>
+              <div class="med-top-bar">
+                <span>МІНІСТЕРСТВО ОХОРОНИ ЗДОРОВ’Я УКРАЇНИ</span>
+                <strong>КНП «КМКЛ № 7» · ТРАВМПУНКТ · м. КИЇВ</strong>
+              </div>
+              <div class="med-doc-title">ДОВІДКА ПРО ОГЛЯД № 11-408</div>
+              <div class="med-grid-lines">
+                <div><span>Пацієнтка:</span> <b>Кравчук Соломія Ігорівна</b> (31 р., зріст 164 см)</div>
+                <div><span>Дата та час:</span> <b>13.11 · 14:30</b></div>
+                <div><span>Діагноз:</span> <b>Розтягнення зв’язок правого гомілковостопного суглоба II ст.</b></div>
+                <div><span>Призначення:</span> Жорсткий ортез на праву ногу (14 днів), спокій, мінімальна ходьба, уникати перенесення вантажів.</div>
+              </div>
+              <div class="med-footer-row">
+                <div class="med-stamp-circle"><span>КНП КМКЛ №7</span><small>ТРАВМПУНКТ</small></div>
+                <div class="med-sign">
+                  <svg viewBox="0 0 120 34" width="96" height="28"><path d="M8 24 C22 6, 26 28, 38 14 C48 4, 54 27, 68 18 C78 12, 92 22, 112 12" stroke="#1b4799" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+                  <small>Черговий травматолог</small>
+                </div>
+              </div>
+            </div>
+            <div class="photo-lens-vignette"></div>
           </div>
         `
       },
@@ -490,22 +510,48 @@ window.CASE_DATA = {
         id: "photo_blueprint",
         title: "Креслення ЖК «Східний»",
         date: "12 листопада · 23:10",
-        caption: "Технічний лист Секції Б із поміткою аварійного датчика",
+        location: "Київ · Кв. 404",
+        exif: "iPhone 14 Pro · 24 мм ƒ/1.78 · ISO 640 · 1/30 с · HEIF",
+        caption: "Фрагмент технічного креслення фундаментної плити Секції Б.",
+        thumbClass: "thumb-blueprint",
         html: `
-          <div class="doc-artifact doc-blueprint">
-            <div class="bp-grid">
-              <div class="bp-head">ПРОЄКТНА ДОКУМЕНТАЦІЯ · ЖК «СХІДНИЙ» · СЕКЦІЯ Б</div>
-              <div class="bp-diagram">
-                <div class="bp-pillar">ОПОРА Б-1</div>
-                <div class="bp-sensor-box">
-                  <span class="bp-alert">⚠ КРИТИЧНЕ ВІДХИЛЕННЯ</span>
-                  <strong>ДАТЧИК ОСІДАННЯ № S-4827</strong>
-                  <small>Зафіксовано 19.10 · Фундаментна плита</small>
-                </div>
-                <div class="bp-pillar">ОПОРА Б-2</div>
+          <div class="real-photo-frame photo-bg-wood">
+            <div class="photo-paper-sheet paper-bp">
+              <div class="paper-crease bp-fold-v"></div>
+              <div class="paper-crease"></div>
+              <div class="bp-real-head">
+                <span>АРХІВ ТЕХНАГЛЯДУ · АРКУШ 04/Б</span>
+                <span>М 1:100 · ФУНДАМЕНТНА ПЛИТА</span>
               </div>
-              <div class="bp-foot">ШТАМП АРХІВУ · ПРОЄКТНА ДОКУМЕНТАЦІЯ «АТЛАНТ-БУД» · СЕКЦІЯ Б</div>
+              <svg class="bp-svg-drawing" viewBox="0 0 360 175" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <pattern id="bpGrid" width="16" height="16" patternUnits="userSpaceOnUse">
+                    <path d="M 16 0 L 0 0 0 16" fill="none" stroke="rgba(165,212,255,0.16)" stroke-width="0.7"/>
+                  </pattern>
+                </defs>
+                <rect width="360" height="175" fill="url(#bpGrid)"/>
+                <!-- Фундаментна плита і колони -->
+                <rect x="26" y="128" width="308" height="22" fill="rgba(130,190,255,0.12)" stroke="#7eb8f7" stroke-width="1.4"/>
+                <rect x="44" y="28" width="38" height="100" fill="rgba(130,190,255,0.08)" stroke="#7eb8f7" stroke-width="1.3"/>
+                <rect x="278" y="28" width="38" height="100" fill="rgba(130,190,255,0.08)" stroke="#7eb8f7" stroke-width="1.3"/>
+                <line x1="82" y1="62" x2="278" y2="62" stroke="#7eb8f7" stroke-width="1" stroke-dasharray="5 4"/>
+                <line x1="16" y1="128" x2="344" y2="128" stroke="#9ecbff" stroke-width="0.8"/>
+                <text x="63" y="82" fill="#a8d2ff" font-size="9" font-family="monospace" text-anchor="middle">Б-1</text>
+                <text x="297" y="82" fill="#a8d2ff" font-size="9" font-family="monospace" text-anchor="middle">Б-2</text>
+                <text x="34" y="164" fill="#89bcf0" font-size="8" font-family="monospace">РІВЕНЬ -4.20м · ОСІДАННЯ 19.10</text>
+                <!-- Вузол датчика -->
+                <rect x="122" y="72" width="116" height="44" rx="3" fill="rgba(10,30,58,0.65)" stroke="#9ecbff" stroke-width="1.2"/>
+                <text x="180" y="90" fill="#d9eeff" font-size="8.5" font-family="monospace" text-anchor="middle">ДАТЧИК ОСІДАННЯ</text>
+                <text x="180" y="106" fill="#ffffff" font-size="14" font-weight="bold" font-family="monospace" text-anchor="middle">S-4827</text>
+                <!-- Живий рукописний червоний маркер -->
+                <path d="M 118 89 C 115 62, 248 56, 247 93 C 246 125, 114 128, 115 94 C 116 74, 154 66, 198 67" fill="none" stroke="#e53935" stroke-width="3.2" stroke-linecap="round" opacity="0.9"/>
+                <path d="M 272 44 Q 252 58 242 74" fill="none" stroke="#e53935" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M 241 64 L 241 75 L 252 72" fill="none" stroke="#e53935" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <div class="bp-real-foot">ЖК «СХІДНИЙ» · СЕКЦІЯ Б · «АТЛАНТ-БУД»</div>
             </div>
+            <div class="photo-lamp-glow"></div>
+            <div class="photo-lens-vignette"></div>
           </div>
         `
       },
@@ -513,18 +559,21 @@ window.CASE_DATA = {
         id: "photo_olena_lawyer",
         title: "Зустріч біля ресторану",
         date: "11 листопада · 19:35",
-        caption: "Кадр, знятий Соломією з машини: Олена Савченко з юристом «Атлант-Буд»",
+        location: "Київ · пр-т Глушкова (ресторан «Прага»)",
+        exif: "iPhone 14 Pro · 77 мм (3×) ƒ/2.8 · ISO 1600 · 1/25 с · HEIF",
+        caption: "Знято з машини на 3× зум: Олена Савченко за столиком із юристом «Атлант-Буд».",
+        thumbClass: "thumb-restaurant",
         html: `
-          <div class="doc-artifact doc-photo-note">
-            <div class="photo-split">
-              <img src="assets/portrait-olena.jpg" alt="Олена Савченко" class="mini-doc-img" />
-              <div>
-                <div class="doc-stamp">ЗНІМОК ІЗ ТЕЛЕФОНА · 11.11 · 19:35</div>
-                <h4>Ресторан «Прага», столики біля вікна</h4>
-                <p>Олена Савченко сидить навпроти чоловіка в темно-синьому костюмі — головного юриста «Атлант-Буд». Перед ними лежить папка з документами.</p>
-                <div class="handwritten-note">Підпис Соломії: «Лєна зустрічається з ними за моєю спиною?! Кому взагалі можна вірити?»</div>
-              </div>
+          <div class="real-photo-frame photo-candid-rest">
+            <img src="assets/portrait-olena.jpg" alt="Кадр через вікно ресторану" class="candid-zoom-img" />
+            <div class="candid-window-mullion" aria-hidden="true"></div>
+            <div class="candid-rain-bokeh" aria-hidden="true"></div>
+            <div class="candid-table-foreground" aria-hidden="true">
+              <span class="candid-sil-shoulder"></span>
+              <span class="candid-folder-edge"></span>
             </div>
+            <div class="photo-lens-vignette strong-vig"></div>
+            <div class="candid-caption-strip">«Прага» · 19:35 · 3× зум</div>
           </div>
         `
       }

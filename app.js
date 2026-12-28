@@ -19,6 +19,7 @@
       phoneSubId: null,
       unlockedNotes: [],
       openTranscripts: {},
+      photoExifOpen: false,
       activeCctv: "cam_2140",
       compareMode: false,
       compareLeft: "cam_2140",
@@ -869,44 +870,139 @@
 
   function renderPhoneGallery(screen) {
     const logged = hasEvidence("ev_gallery_clues");
+
+    // 1. Сітка фотоплівки Apple Photos (3×3)
+    if (!state.phoneSubId) {
+      screen.innerHTML = `
+        <div class="ios-app-shell">
+          <div class="ios-navbar">
+            <button class="ios-back-link" id="p-back-home" type="button">‹ Альбоми</button>
+            <div class="ios-nav-title">Недавні</div>
+            <span class="ios-nav-spacer"></span>
+          </div>
+          <div style="flex:1; display:flex; flex-direction:column; justify-content:space-between;">
+            <div>
+              <div style="padding:10px 12px 6px; font-size:0.74rem; color:#8e8e93; font-weight:600;">11–13 листопада · Київ</div>
+              <div class="ios-photos-grid">
+                ${DATA.phone.gallery
+                  .map(
+                    (g) => `
+                  <button class="ios-photo-tile" data-open-photo="${g.id}" type="button" title="${escapeHtml(g.title)}">
+                    <div class="ios-tile-mini ${g.thumbClass}">
+                      ${g.id === "photo_olena_lawyer" ? `<img src="assets/portrait-olena.jpg" alt="" />` : ""}
+                      <span class="ios-tile-date">${escapeHtml(g.date.split("·")[0].trim())}</span>
+                    </div>
+                  </button>
+                `
+                  )
+                  .join("")}
+              </div>
+              <div class="ios-photos-footer">
+                3 фото · Натисни на знімок, щоб роздивитися
+              </div>
+              <div style="padding: 8px 14px 12px;">
+                <button id="log-gallery-btn" class="btn btn-amber btn-sm ${logged ? "logged" : ""}" style="width:100%;" type="button">
+                  ${logged ? "✓ Фото збережено в Блокноті" : "📌 Додати знімки з галереї в докази"}
+                </button>
+              </div>
+            </div>
+            <div class="ios-photos-tabbar" aria-hidden="true">
+              <div class="active-tab">🖼️<br/>Бібліотека</div>
+              <div>🗂️<br/>Альбоми</div>
+              <div>🔍<br/>Пошук</div>
+            </div>
+          </div>
+        </div>
+      `;
+      screen.querySelector("#p-back-home").addEventListener("click", goPhoneHome);
+      screen.querySelectorAll("[data-open-photo]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          SFX.pinKey();
+          state.phoneSubId = btn.dataset.openPhoto;
+          state.photoExifOpen = false;
+          saveState();
+          renderPhone();
+        });
+      });
+      screen.querySelector("#log-gallery-btn").addEventListener("click", () => {
+        collectEvidence("ev_gallery_clues");
+        renderPhone();
+      });
+      return;
+    }
+
+    // 2. Перегляд одного фото на чорному екрані Apple Photos
+    const idx = DATA.phone.gallery.findIndex((g) => g.id === state.phoneSubId);
+    const photo = DATA.phone.gallery[idx] || DATA.phone.gallery[0];
+    const prevPhoto = DATA.phone.gallery[(idx - 1 + DATA.phone.gallery.length) % DATA.phone.gallery.length];
+    const nextPhoto = DATA.phone.gallery[(idx + 1) % DATA.phone.gallery.length];
+
     screen.innerHTML = `
       <div class="ios-app-shell">
         <div class="ios-navbar">
-          <button class="ios-back-link" id="p-back-home" type="button">‹ Альбоми</button>
-          <div class="ios-nav-title">Недавні (3)</div>
-          <span class="ios-nav-spacer"></span>
-        </div>
-        <div class="ios-app-body">
-          <div style="display:flex; flex-direction:column; gap:14px; margin-bottom:14px;">
-            ${DATA.phone.gallery
-              .map(
-                (g, idx) => `
-              <div>
-                <div style="font-size:0.74rem; color:#8e8e93; margin-bottom:5px;">${escapeHtml(g.date)} · <strong style="color:#fff;">${escapeHtml(g.title)}</strong></div>
-                <div class="zoomable-doc" data-gal-zoom="${idx}" title="Відкрити на весь екран">
-                  ${g.html}
-                  <span class="zoom-hint-tag">🔍 Відкрити у збільшенні</span>
-                </div>
-              </div>
-            `
-              )
-              .join("")}
+          <button class="ios-back-link" id="p-back-grid" type="button">‹ Недавні</button>
+          <div class="ios-nav-title" style="font-size:0.78rem; line-height:1.2;">
+            ${escapeHtml(photo.date.split("·")[0].trim())}<br/>
+            <span style="font-weight:400; color:#8e8e93; font-size:0.68rem;">${escapeHtml(photo.date.split("·")[1] ? photo.date.split("·")[1].trim() : "")}</span>
           </div>
-          <button id="log-gallery-btn" class="btn btn-amber btn-sm ${logged ? "logged" : ""}" style="width:100%;" type="button">
-            ${logged ? "✓ Фото доказів збережено в Блокноті" : "📌 Додати всі 3 знімки в докази"}
-          </button>
+          <button class="ios-back-link" id="p-zoom-photo" type="button" style="justify-content:flex-end; width:56px;">Зум</button>
+        </div>
+
+        <div class="ios-photo-viewer">
+          <div class="ios-photo-stage" id="ios-photo-tap" title="Натисни, щоб збільшити на весь екран">
+            ${photo.html}
+          </div>
+
+          ${
+            state.photoExifOpen
+              ? `<div class="ios-exif-sheet">
+                  <strong>${escapeHtml(photo.title)}</strong>
+                  <div style="color:#d1d1d6;">${escapeHtml(photo.caption)}</div>
+                  <div class="ios-exif-meta">${escapeHtml(photo.exif)}</div>
+                  <div class="ios-exif-loc">📍 ${escapeHtml(photo.location)}</div>
+                </div>`
+              : ""
+          }
+
+          <div class="ios-photo-toolbar">
+            <button class="ios-tool-btn" id="photo-prev" type="button" title="Попереднє фото">‹</button>
+            <button class="ios-tool-btn ${state.photoExifOpen ? "active" : ""}" id="photo-exif-btn" type="button" title="Інформація та EXIF">ⓘ Інфо</button>
+            <button class="ios-tool-btn" id="photo-save-btn" type="button" title="Зберегти в докази">${logged ? "✓ У справі" : "📌 У докази"}</button>
+            <button class="ios-tool-btn" id="photo-next" type="button" title="Наступне фото">›</button>
+          </div>
         </div>
       </div>
     `;
-    screen.querySelector("#p-back-home").addEventListener("click", goPhoneHome);
-    screen.querySelectorAll("[data-gal-zoom]").forEach((el) => {
-      el.addEventListener("click", () => {
-        const g = DATA.phone.gallery[Number(el.dataset.galZoom)];
-        openLightboxHtml(g.html, `${g.title} (${g.date})`);
-      });
+
+    screen.querySelector("#p-back-grid").addEventListener("click", () => {
+      state.phoneSubId = null;
+      state.photoExifOpen = false;
+      saveState();
+      renderPhone();
     });
-    screen.querySelector("#log-gallery-btn").addEventListener("click", () => {
+    const openZoom = () => openLightboxHtml(photo.html, `${photo.title} · ${photo.date}`);
+    screen.querySelector("#p-zoom-photo").addEventListener("click", openZoom);
+    screen.querySelector("#ios-photo-tap").addEventListener("click", openZoom);
+    screen.querySelector("#photo-exif-btn").addEventListener("click", () => {
+      SFX.pinKey();
+      state.photoExifOpen = !state.photoExifOpen;
+      saveState();
+      renderPhone();
+    });
+    screen.querySelector("#photo-save-btn").addEventListener("click", () => {
       collectEvidence("ev_gallery_clues");
+      renderPhone();
+    });
+    screen.querySelector("#photo-prev").addEventListener("click", () => {
+      SFX.pinKey();
+      state.phoneSubId = prevPhoto.id;
+      saveState();
+      renderPhone();
+    });
+    screen.querySelector("#photo-next").addEventListener("click", () => {
+      SFX.pinKey();
+      state.phoneSubId = nextPhoto.id;
+      saveState();
       renderPhone();
     });
   }

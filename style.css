@@ -1799,6 +1799,469 @@ button {
   background: rgba(255, 255, 255, 0.1);
 }
 
+/* Apple Photos Dark Mode (Сітка 3×3 + Перегляд фото + EXIF + Фотореалістичні кадри) */
+.ios-photos-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2.5px;
+  background: #000;
+}
+
+.ios-photo-tile {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  background: #14171f;
+  cursor: pointer;
+}
+
+.ios-photo-tile .real-photo-frame {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  transform: scale(1.06);
+  transition: transform 0.2s ease;
+}
+
+.ios-photo-tile:hover .real-photo-frame {
+  transform: scale(1.12);
+}
+
+.ios-tile-mini {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 6px;
+  position: relative;
+  overflow: hidden;
+}
+
+.ios-tile-mini.thumb-trauma {
+  background:
+    radial-gradient(circle at 72% 72%, rgba(36, 98, 178, 0.22), transparent 40%),
+    linear-gradient(155deg, #272320 0%, #171513 100%);
+}
+
+.ios-tile-mini.thumb-trauma::before {
+  content: "";
+  position: absolute;
+  inset: 10px 8px 16px 10px;
+  background: linear-gradient(160deg, #f3f1ea, #dfdacf);
+  border-radius: 2px;
+  transform: rotate(-3deg);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+}
+
+.ios-tile-mini.thumb-trauma::after {
+  content: "№ 11-408";
+  position: absolute;
+  top: 22px;
+  left: 16px;
+  font-family: var(--font-mono);
+  font-size: 0.54rem;
+  color: #1f558e;
+  font-weight: 700;
+  transform: rotate(-3deg);
+}
+
+.ios-tile-mini.thumb-blueprint {
+  background:
+    linear-gradient(rgba(120, 185, 255, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(120, 185, 255, 0.14) 1px, transparent 1px),
+    radial-gradient(circle at 20% 20%, rgba(255, 198, 115, 0.24), transparent 55%),
+    #0e284c;
+  background-size: 12px 12px, 12px 12px, 100% 100%, 100% 100%;
+}
+
+.ios-tile-mini.thumb-blueprint::before {
+  content: "S-4827";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -55%) rotate(-4deg);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #fff;
+  padding: 5px 8px;
+  border: 2px solid #e53935;
+  border-radius: 50%;
+  background: rgba(8, 22, 46, 0.55);
+}
+
+.ios-tile-mini.thumb-restaurant img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: contrast(1.12) saturate(0.85) brightness(0.76);
+}
+
+.ios-tile-date {
+  position: relative;
+  z-index: 2;
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: #fff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+}
+
+.ios-photos-footer {
+  padding: 14px 12px 6px;
+  text-align: center;
+  font-size: 0.74rem;
+  color: #8e8e93;
+}
+
+.ios-photos-tabbar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 8px 6px 4px;
+  border-top: 0.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(18, 18, 20, 0.94);
+  font-size: 0.64rem;
+  color: #8e8e93;
+  text-align: center;
+}
+
+.ios-photos-tabbar .active-tab {
+  color: #0a84ff;
+  font-weight: 600;
+}
+
+/* Перегляд одного фото в Apple Photos */
+.ios-photo-viewer {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: #000;
+}
+
+.ios-photo-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 10px 8px;
+  cursor: zoom-in;
+}
+
+.ios-photo-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 18px;
+  border-top: 0.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(18, 18, 20, 0.92);
+}
+
+.ios-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.88rem;
+  color: #0a84ff;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+
+.ios-tool-btn.active {
+  background: rgba(10, 132, 255, 0.2);
+}
+
+.ios-exif-sheet {
+  margin: 0 10px 10px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: #1c1c1e;
+  border: 0.5px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.75rem;
+}
+
+.ios-exif-sheet strong {
+  display: block;
+  color: #fff;
+  font-size: 0.82rem;
+  margin-bottom: 3px;
+}
+
+.ios-exif-meta {
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  color: #8e8e93;
+  margin: 5px 0 6px;
+}
+
+.ios-exif-loc {
+  color: #64d2ff;
+  font-size: 0.72rem;
+}
+
+/* Фотореалістичні кадри документів і спостереження */
+.real-photo-frame {
+  position: relative;
+  border-radius: 6px;
+  overflow: hidden;
+  padding: 14px 12px;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.65);
+}
+
+.photo-bg-desk {
+  background:
+    radial-gradient(circle at 25% 18%, rgba(215, 232, 255, 0.16), transparent 55%),
+    linear-gradient(155deg, #2b2724 0%, #191614 100%);
+}
+
+.photo-bg-wood {
+  background:
+    radial-gradient(circle at 12% 10%, rgba(255, 194, 108, 0.25), transparent 55%),
+    repeating-linear-gradient(92deg, rgba(255, 255, 255, 0.015) 0, rgba(255, 255, 255, 0.015) 3px, transparent 3px, transparent 11px),
+    linear-gradient(150deg, #2d2018 0%, #17100c 100%);
+}
+
+.photo-paper-sheet {
+  position: relative;
+  border-radius: 2px;
+  padding: 13px 12px 11px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+}
+
+.paper-med {
+  background: linear-gradient(170deg, #f6f4ed 0%, #e7e2d6 100%);
+  color: #1b222c;
+  transform: rotate(-1.1deg);
+}
+
+.paper-bp {
+  background: linear-gradient(160deg, #0f2b52 0%, #0a1e3b 100%);
+  color: #dbeeff;
+  transform: rotate(0.9deg);
+  border: 1px solid rgba(138, 194, 255, 0.35);
+  padding: 10px;
+}
+
+.paper-crease {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 52%;
+  height: 2px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.09), rgba(255, 255, 255, 0.12));
+  pointer-events: none;
+}
+
+.paper-crease.bp-fold-v {
+  top: 0;
+  bottom: 0;
+  left: 48%;
+  right: auto;
+  width: 2px;
+  height: auto;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.18), rgba(255, 255, 255, 0.08));
+}
+
+.med-top-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border-bottom: 1.5px solid #244b7a;
+  padding-bottom: 5px;
+  margin-bottom: 7px;
+  font-size: 0.62rem;
+  color: #3d5673;
+}
+
+.med-top-bar strong {
+  color: #163b69;
+  font-size: 0.68rem;
+  font-family: var(--font-mono);
+}
+
+.med-doc-title {
+  text-align: center;
+  font-weight: 700;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  margin-bottom: 7px;
+  color: #10243d;
+}
+
+.med-grid-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.74rem;
+  line-height: 1.38;
+}
+
+.med-grid-lines span {
+  color: #536478;
+}
+
+.med-footer-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 9px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(30, 50, 75, 0.25);
+}
+
+.med-stamp-circle {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 2px solid rgba(28, 86, 175, 0.58);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: rgba(28, 86, 175, 0.72);
+  font-family: var(--font-mono);
+  font-size: 0.45rem;
+  font-weight: 700;
+  transform: rotate(-14deg);
+  box-shadow: inset 0 0 0 1.5px rgba(28, 86, 175, 0.3);
+}
+
+.med-sign {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 0.62rem;
+  color: #4f6174;
+}
+
+.bp-real-head {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  color: #8cc4ff;
+  margin-bottom: 6px;
+}
+
+.bp-svg-drawing {
+  width: 100%;
+  height: auto;
+  display: block;
+  border: 1px solid rgba(140, 196, 255, 0.28);
+}
+
+.bp-real-foot {
+  margin-top: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  color: #9ecbff;
+  text-align: right;
+}
+
+.photo-lamp-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 18% 12%, rgba(255, 208, 128, 0.24), transparent 58%);
+  pointer-events: none;
+}
+
+.photo-lens-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, transparent 52%, rgba(0, 0, 0, 0.45) 100%);
+  pointer-events: none;
+}
+
+.photo-lens-vignette.strong-vig {
+  background: radial-gradient(circle, transparent 42%, rgba(0, 0, 0, 0.68) 100%);
+}
+
+/* Реалістичний шпигунський знімок через вікно ресторану */
+.photo-candid-rest {
+  padding: 0;
+  aspect-ratio: 4 / 3;
+  background: #0a0c10;
+}
+
+.candid-zoom-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 52% 22%;
+  transform: scale(1.16);
+  filter: contrast(1.14) saturate(0.86) brightness(0.82) sepia(0.14);
+  display: block;
+}
+
+.candid-window-mullion {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 11%;
+  width: 16px;
+  background: linear-gradient(90deg, #06080d, #131822, #05070b);
+  box-shadow: 4px 0 18px rgba(0, 0, 0, 0.78);
+  pointer-events: none;
+}
+
+.candid-rain-bokeh {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 8% 22%, rgba(255, 198, 110, 0.34), transparent 9%),
+    radial-gradient(circle at 86% 16%, rgba(255, 190, 95, 0.28), transparent 10%),
+    radial-gradient(circle at 92% 40%, rgba(120, 175, 255, 0.22), transparent 8%),
+    linear-gradient(125deg, rgba(160, 200, 240, 0.08) 0%, transparent 40%, rgba(255, 176, 82, 0.1) 100%);
+}
+
+.candid-table-foreground {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.candid-sil-shoulder {
+  position: absolute;
+  right: -8%;
+  bottom: -14%;
+  width: 44%;
+  height: 52%;
+  border-radius: 52% 40% 0 0;
+  background: linear-gradient(160deg, #0d1322 0%, #04060b 100%);
+  filter: blur(2.5px);
+  box-shadow: -8px -4px 20px rgba(0, 0, 0, 0.75);
+}
+
+.candid-folder-edge {
+  position: absolute;
+  left: 34%;
+  bottom: -4%;
+  width: 34%;
+  height: 15%;
+  background: linear-gradient(180deg, #c9b595, #8d795b);
+  transform: skewX(-18deg);
+  filter: blur(1px);
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.6);
+}
+
+.candid-caption-strip {
+  position: absolute;
+  left: 10px;
+  bottom: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  color: rgba(255, 255, 255, 0.78);
+  background: rgba(0, 0, 0, 0.52);
+  padding: 2px 7px;
+  border-radius: 6px;
+  backdrop-filter: blur(4px);
+}
+
 /* Apple Home tiles */
 .ios-home-tiles {
   display: grid;
