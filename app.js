@@ -1355,7 +1355,7 @@
         <p>${hasAlibi ? escapeHtml(DATA.evidence.ev_olena_alibi.detail) : "Файл ще не отримано. Може з’явитися під час подальшого розслідування."}</p>
       </div>
       <div class="extra-file-card ${hasDvr ? "unlocked" : ""}">
-        <strong>${hasDvr ? "💻 Технічний лог відеореєстратора ЖК (SSH 22:09)" : "🔒 Додатковий матеріал № 2"}</strong>
+        <strong>${hasDvr ? "💻 Технічний журнал системи камер ЖК (вхід о 22:09)" : "🔒 Додатковий матеріал № 2"}</strong>
         <p>${hasDvr ? escapeHtml(DATA.evidence.ev_dvr_log.detail) : "Файл ще не отримано. Може з’явитися під час подальшого розслідування."}</p>
       </div>
     `;
