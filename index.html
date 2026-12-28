@@ -25,7 +25,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="style.css?v=41" />
+  <link rel="stylesheet" href="style.css?v=42" />
 </head>
 <body>
   <div class="bg-atmosphere" aria-hidden="true"></div>
@@ -163,23 +163,15 @@
         </button>
       </div>
 
-      <nav class="desktop-nav" aria-label="Розділи розслідування">
-        <button class="nav-tab active" data-tab="map" type="button">
-          <span class="nav-ico">🗺️</span><span>Карта Києва</span>
-          <span id="map-badge" class="nav-badge nav-badge-amber hidden">N</span>
-        </button>
-        <button class="nav-tab" data-tab="interrogations" type="button">
-          <span class="nav-ico">🗣️</span><span>Допити</span>
-          <span id="interrogations-badge" class="nav-badge nav-badge-amber hidden">N</span>
-        </button>
-        <button class="nav-tab" data-tab="notebook" type="button">
-          <span class="nav-ico">🗂️</span><span>Дошка і Фінал</span>
-        </button>
-      </nav>
-
       <div class="topbar-actions">
+        <button id="topbar-map-btn" class="pill-btn topbar-map-btn hidden" type="button" title="Повернутися на карту Києва">
+          🗺️ <span class="hide-sm">Карта</span>
+        </button>
         <button id="evidence-pill-btn" class="pill-btn" type="button" title="Перейти до зібраних доказів">
           🔎 <span id="evidence-count">2</span><span class="muted"> / <span id="evidence-total">26</span></span>
+        </button>
+        <button id="board-pill-btn" class="pill-btn" type="button" title="Відкрити Дошку зв’язків і Фінальний вердикт">
+          🧵 <span class="hide-sm">Дошка</span><span id="board-pill-count" class="muted hide-sm">0/8</span>
         </button>
         <button id="hint-btn" class="icon-btn" type="button" title="Отримати м’яку підказку без спойлерів">
           💡 <span class="hide-sm">Підказка</span>
@@ -647,16 +639,21 @@
         </div>
       </section>
 
-      <!-- ВКЛАДКА 5: БЛОКНОТ, ДОШКА З ЧЕРВОНИМИ НИТКАМИ ТА ФІНАЛ -->
+      <!-- БЛОКНОТ, ДОШКА З ЧЕРВОНИМИ НИТКАМИ ТА ФІНАЛ -->
       <section id="tab-notebook" class="tab-panel" aria-label="Блокнот детектива, дошка зв’язків та вердикт">
         <div class="panel-header">
           <div>
             <span class="eyebrow">АНАЛІЗ СПРАВИ, ДЕДУКЦІЯ ТА ВЕРДИКТ</span>
             <h2>Блокнот і Дошка детектива</h2>
           </div>
-          <button id="go-verdict-btn" class="btn btn-primary" type="button">
-            ⚖️ Висунути звинувачення
-          </button>
+          <div class="interrogation-header-actions">
+            <button id="go-verdict-btn" class="btn btn-primary btn-sm" type="button">
+              ⚖️ Висунути звинувачення
+            </button>
+            <button class="btn btn-secondary btn-sm js-back-to-map" type="button">
+              ← 🗺️ На карту Києва
+            </button>
+          </div>
         </div>
 
         <div class="subtab-bar" role="tablist">
@@ -705,13 +702,6 @@
         </div>
       </section>
     </main>
-
-    <!-- МОБІЛЬНА НИЖНЯ НАВІГАЦІЯ -->
-    <nav class="mobile-nav" aria-label="Мобільна навігація">
-      <button class="mobile-tab active" data-tab="map" type="button"><span>🗺️</span><small>Карта</small></button>
-      <button class="mobile-tab" data-tab="interrogations" type="button"><span>🗣️</span><small>Допити</small></button>
-      <button class="mobile-tab" data-tab="notebook" type="button"><span>🧵</span><small>Дошка і Фінал</small></button>
-    </nav>
   </div>
 
   <!-- МОДАЛКА ПРЕД’ЯВЛЕННЯ ДОКАЗУ -->
@@ -789,7 +779,7 @@
   <!-- СПОВІЩЕННЯ ПРО НОВИЙ ДОКАЗ (TOAST) -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script src="data.js?v=41"></script>
-  <script src="app.js?v=41"></script>
+  <script src="data.js?v=42"></script>
+  <script src="app.js?v=42"></script>
 </body>
 </html>

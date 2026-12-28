@@ -578,6 +578,23 @@ button {
   border-color: var(--border-strong);
 }
 
+.pill-btn.is-active {
+  background: var(--amber-soft);
+  border-color: rgba(230, 170, 62, 0.55);
+  color: #f8d48b;
+}
+
+.topbar-map-btn {
+  background: rgba(230, 170, 62, 0.14);
+  border-color: rgba(230, 170, 62, 0.45);
+  color: #f8d48b;
+}
+
+.topbar-map-btn:hover {
+  background: rgba(230, 170, 62, 0.24);
+  border-color: var(--amber);
+}
+
 .icon-btn.active-sound {
   background: var(--amber-soft);
   border-color: rgba(230, 170, 62, 0.45);
@@ -7819,7 +7836,7 @@ button {
   .mobile-tab small { font-size: 0.7rem; font-weight: 600; }
   .mobile-tab.active { color: var(--amber); }
 
-  .main-content { padding: 16px 14px 86px; }
+  .main-content { padding: 16px 14px 28px; }
   .apartment-layout,
   .city-map-layout,
   .phone-stage,
@@ -7834,7 +7851,7 @@ button {
   .suspect-selector { grid-template-columns: repeat(2, 1fr); }
   .compare-grid { grid-template-columns: 1fr; }
   .board-grid { grid-template-columns: repeat(2, 1fr); gap: 26px 12px; }
-  .toast-container { bottom: 76px; right: 12px; left: 12px; }
+  .toast-container { bottom: 16px; right: 12px; left: 12px; }
   .toast { max-width: 100%; }
 }
 
@@ -7872,6 +7889,7 @@ button {
   .prologue-photo-wrap { max-width: 220px; margin: 0 auto; }
   .prologue-body h1 { font-size: 1.75rem; }
   .hide-sm { display: none; }
+  .topbar-map-btn { display: none !important; }
   .zone-quick-bar { grid-template-columns: repeat(2, 1fr); }
   .office-quick-bar { grid-template-columns: repeat(2, 1fr); }
   .office-hs-orb { width: 34px; height: 34px; font-size: 1rem; }

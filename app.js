@@ -708,6 +708,15 @@
   }
 
   // ---------- ПЕРЕМИКАННЯ ВКЛАДОК ТА ЛІЧИЛЬНИКИ ----------
+  function syncTopbarPills() {
+    const mapBtn = document.getElementById("topbar-map-btn");
+    if (mapBtn) mapBtn.classList.toggle("hidden", state.activeTab === "map");
+    const evBtn = document.getElementById("evidence-pill-btn");
+    if (evBtn) evBtn.classList.toggle("is-active", state.activeTab === "notebook" && state.activeSubtab === "evidence");
+    const boardBtn = document.getElementById("board-pill-btn");
+    if (boardBtn) boardBtn.classList.toggle("is-active", state.activeTab === "notebook" && state.activeSubtab !== "evidence");
+  }
+
   function switchTab(tabId) {
     stopVoicePlayback();
     if (tabId !== "map") cancelMapTravel(true);
@@ -729,6 +738,7 @@
     document.querySelectorAll(".nav-tab, .mobile-tab").forEach((b) => {
       b.classList.toggle("active", b.dataset.tab === navHighlightTab);
     });
+    syncTopbarPills();
 
     if (tabId === "apartment") renderApartment();
     if (tabId === "office") renderOffice();
@@ -754,6 +764,7 @@
     document.querySelectorAll(".subtab-panel").forEach((p) => {
       p.classList.toggle("active", p.id === `subtab-${subId}`);
     });
+    syncTopbarPills();
     renderNotebook();
     if (subId === "verdict") {
       flushPendingStoryEvents();
@@ -863,6 +874,10 @@
     const boardBadge = document.getElementById("board-sub-badge");
     if (boardBadge) {
       boardBadge.textContent = `${state.boardLinksFound.length}/${DATA.board.links.length}`;
+    }
+    const boardPillCount = document.getElementById("board-pill-count");
+    if (boardPillCount) {
+      boardPillCount.textContent = `${state.boardLinksFound.length}/${DATA.board.links.length}`;
     }
   }
 
@@ -5853,10 +5868,29 @@
       btn.addEventListener("click", () => switchSubtab(btn.dataset.subtab));
     });
 
+    const topbarMapBtn = document.getElementById("topbar-map-btn");
+    if (topbarMapBtn) {
+      topbarMapBtn.addEventListener("click", () => {
+        SFX.pinKey();
+        selectedMapLocation = state.detectiveLocation;
+        switchTab("map");
+      });
+    }
+
     document.getElementById("evidence-pill-btn").addEventListener("click", () => {
+      SFX.pinKey();
       switchTab("notebook");
       switchSubtab("evidence");
     });
+
+    const boardPillBtn = document.getElementById("board-pill-btn");
+    if (boardPillBtn) {
+      boardPillBtn.addEventListener("click", () => {
+        SFX.pinKey();
+        switchTab("notebook");
+        switchSubtab("board");
+      });
+    }
 
     document.getElementById("go-verdict-btn").addEventListener("click", () => {
       switchSubtab("verdict");
