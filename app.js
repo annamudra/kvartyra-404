@@ -1753,10 +1753,12 @@
       const alreadyBroken = Boolean(state.brokenConfrontations[match.id]);
       state.brokenConfrontations[match.id] = true;
       SFX.contradictionBoom();
+      const reactionText =
+        (match.reactionsByEvidence && match.reactionsByEvidence[evidenceId]) || match.reaction;
       state.dialogueHistory[suspect.id].push({
         kind: "breakthrough",
         speaker: `💥 ВИКРИТТЯ: ${match.title.toUpperCase()} · ${suspect.name}`,
-        text: match.reaction
+        text: reactionText
       });
       if (match.unlocksEvidence) {
         collectEvidence(match.unlocksEvidence, true);
