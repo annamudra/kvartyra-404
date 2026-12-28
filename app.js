@@ -13,6 +13,8 @@
       activeSubtab: "evidence",
       evidenceFilter: "all",
       collectedEvidence: ["ev_box_note", "ev_police_report"],
+      unseenEvidence: [],
+      activeRoom: "living",
       inspectedZones: [],
       selectedZone: null,
       phonePasscodeUnlocked: false,
@@ -60,6 +62,30 @@
   let activeVoiceSrc = null;
   let typewriterTimer = null;
   let typewriterFinishFn = null;
+  let evidenceSearchQuery = "";
+  let evidenceExpandAll = false;
+  let expandedEvidenceIds = new Set();
+  let presentModalFilter = "all";
+
+  const EVIDENCE_ORDER = Object.keys(DATA.evidence);
+  const EVIDENCE_CATEGORIES = [
+    { id: "all", label: "Усі", icon: "🗂️" },
+    { id: "case", label: "Справа", icon: "📄" },
+    { id: "apartment", label: "Квартира", icon: "🏠" },
+    { id: "phone", label: "Телефон", icon: "📱" },
+    { id: "surveillance", label: "Камери", icon: "📹" },
+    { id: "interrogation", label: "Допити", icon: "🗣️" }
+  ];
+
+  function getEvidenceNumber(id) {
+    const idx = EVIDENCE_ORDER.indexOf(id);
+    return idx >= 0 ? String(idx + 1).padStart(2, "0") : "??";
+  }
+
+  function getCategoryIcon(cat) {
+    const found = EVIDENCE_CATEGORIES.find((c) => c.id === cat);
+    return found ? found.icon : "🔎";
+  }
 
   function loadState() {
     try {
@@ -68,6 +94,7 @@
       const parsed = JSON.parse(raw);
       const merged = Object.assign(defaultState(), parsed);
       if (!Array.isArray(merged.unlockedEndings)) merged.unlockedEndings = [];
+      if (!Array.isArray(merged.unseenEvidence)) merged.unseenEvidence = [];
       if (merged.solvedTrueEnding && !merged.unlockedEndings.includes("true_ending")) {
         merged.unlockedEndings.push("true_ending");
       }
@@ -251,20 +278,24 @@
   function collectEvidence(id, silent = false) {
     if (!id || !DATA.evidence[id] || hasEvidence(id)) return false;
     state.collectedEvidence.push(id);
+    if (!state.unseenEvidence.includes(id)) {
+      state.unseenEvidence.push(id);
+    }
     saveState();
     updateCounters();
     if (!silent) {
       SFX.evidenceFound();
       const ev = DATA.evidence[id];
-      showToast("НОВИЙ ДОКАЗ У БЛОКНОТІ", `${ev.icon} ${ev.title}`);
+      showToast(`ДОКАЗ № ${getEvidenceNumber(id)} · У БЛОКНОТІ`, `${ev.icon} ${ev.title}`, ev.category);
     }
     return true;
   }
 
-  function showToast(label, text) {
+  function showToast(label, text, category = "") {
     const container = document.getElementById("toast-container");
     const el = document.createElement("div");
     el.className = "toast";
+    if (category) el.dataset.cat = category;
     el.innerHTML = `<strong>${escapeHtml(label)}</strong><span>${escapeHtml(text)}</span>`;
     container.appendChild(el);
     setTimeout(() => {
@@ -349,13 +380,61 @@
     renderNotebook();
   }
 
+  function getApartmentRooms() {
+    if (Array.isArray(DATA.apartmentRooms) && DATA.apartmentRooms.length) {
+      return DATA.apartmentRooms;
+    }
+    return [
+      {
+        id: "living",
+        name: "Вітальня",
+        fullName: "Вітальня та передпокій",
+        icon: "🛋️",
+        image: "assets/apartment-scene.jpg",
+        alt: "Інтер’єр квартири № 404 вночі",
+        introTitle: "Оглянь кімнату",
+        introText: "Досліджуй квартиру очима детектива: натискай прямо на предмети інтер’єру на фото.",
+        missPhrases: ["Слідів тут немає. Перевір інші частини кімнати."],
+        hotspots: DATA.apartmentHotspots || []
+      }
+    ];
+  }
+
+  function getCurrentRoom() {
+    const rooms = getApartmentRooms();
+    return rooms.find((r) => r.id === state.activeRoom) || rooms[0];
+  }
+
+  function getAllApartmentHotspots() {
+    return getApartmentRooms().flatMap((r) => r.hotspots);
+  }
+
+  function findZoneById(zoneId) {
+    for (const room of getApartmentRooms()) {
+      const zone = room.hotspots.find((z) => z.id === zoneId);
+      if (zone) return { room, zone };
+    }
+    return null;
+  }
+
+  function findZoneByEvidenceId(evId) {
+    for (const room of getApartmentRooms()) {
+      const zone = room.hotspots.find((z) => z.evidenceId === evId);
+      if (zone) return { room, zone };
+    }
+    return null;
+  }
+
   function updateCounters() {
     const totalEv = Object.keys(DATA.evidence).length;
     document.getElementById("evidence-count").textContent = state.collectedEvidence.length;
     const totalEl = document.getElementById("evidence-total");
     if (totalEl) totalEl.textContent = String(totalEv);
+    const pillBtn = document.getElementById("evidence-pill-btn");
+    if (pillBtn) pillBtn.classList.toggle("has-unseen", state.unseenEvidence.length > 0);
+    const allZones = getAllApartmentHotspots();
     document.getElementById("zones-found-count").textContent =
-      `${state.inspectedZones.length} / ${DATA.apartmentHotspots.length}`;
+      `${state.inspectedZones.length} / ${allZones.length}`;
 
     const phoneDone =
       hasEvidence("ev_chat_marko") &&
@@ -382,33 +461,110 @@
   }
 
   // ==========================================================================
-  // ВКЛАДКА 1: КВАРТИРА № 404
+  // ВКЛАДКА 1: КВАРТИРА № 404 (5 КІМНАТ)
   // ==========================================================================
-  function renderApartment() {
+  function switchRoom(roomId) {
+    const rooms = getApartmentRooms();
+    if (!rooms.some((r) => r.id === roomId)) return;
+    if (state.activeRoom === roomId) return;
+    SFX.pinKey();
+    state.activeRoom = roomId;
+    state.selectedZone = null;
+    const fb = document.getElementById("scene-feedback");
+    if (fb) fb.textContent = "";
+    saveState();
+    renderApartment(true);
+  }
+
+  function renderApartment(animateRoom = false) {
+    const rooms = getApartmentRooms();
+    const room = getCurrentRoom();
+    const roomIdx = rooms.findIndex((r) => r.id === room.id);
+
+    // 1. Панель перемикання кімнат
+    const navBar = document.getElementById("room-nav-bar");
+    if (navBar) {
+      navBar.innerHTML = rooms
+        .map((r) => {
+          const foundCount = r.hotspots.filter((z) => state.inspectedZones.includes(z.id)).length;
+          const totalCount = r.hotspots.length;
+          const isDone = foundCount >= totalCount;
+          const isActive = r.id === room.id;
+          return `
+            <button
+              class="room-tab${isActive ? " active" : ""}${isDone ? " done" : ""}"
+              data-room="${r.id}"
+              type="button"
+              role="tab"
+              aria-selected="${isActive ? "true" : "false"}"
+            >
+              <span class="room-tab-main">
+                <span class="room-tab-ico">${r.icon}</span>
+                <span class="room-tab-name">${escapeHtml(r.name)}</span>
+              </span>
+              <span class="room-tab-count">${isDone ? "✓" : `${foundCount}/${totalCount}`}</span>
+            </button>
+          `;
+        })
+        .join("");
+
+      navBar.querySelectorAll("[data-room]").forEach((btn) => {
+        btn.addEventListener("click", () => switchRoom(btn.dataset.room));
+      });
+    }
+
+    // 2. Фото кімнати та HUD-штамп
+    const sceneImg = document.getElementById("apartment-scene-img");
+    if (sceneImg) {
+      if (sceneImg.getAttribute("src") !== room.image) {
+        sceneImg.setAttribute("src", room.image);
+        sceneImg.setAttribute("alt", room.alt || room.fullName);
+      }
+      if (animateRoom) {
+        sceneImg.classList.remove("room-fade");
+        void sceneImg.offsetWidth;
+        sceneImg.classList.add("room-fade");
+      }
+    }
+
+    const roomHud = document.getElementById("scene-room-hud");
+    if (roomHud) {
+      roomHud.innerHTML = `
+        <span class="scene-room-pill">${room.icon} КВ. 404 · ${escapeHtml(room.fullName)}</span>
+        <span class="scene-room-pill">КІМНАТА ${roomIdx + 1} / ${rooms.length}</span>
+      `;
+    }
+
+    // 3. Маркери й панель зон поточної кімнати
     const layer = document.getElementById("hotspots-layer");
     const quickBar = document.getElementById("zone-quick-bar");
     layer.innerHTML = "";
     quickBar.innerHTML = "";
 
+    const roomFoundCount = room.hotspots.filter((z) => state.inspectedZones.includes(z.id)).length;
+    const roomAllFound = roomFoundCount >= room.hotspots.length;
+
     const flashBtn = document.getElementById("flashlight-btn");
     if (flashBtn) {
-      const allFound = state.inspectedZones.length >= DATA.apartmentHotspots.length;
-      flashBtn.classList.toggle("hidden", allFound);
+      flashBtn.classList.toggle("hidden", roomAllFound);
     }
 
-    DATA.apartmentHotspots.forEach((zone) => {
+    room.hotspots.forEach((zone) => {
       const found = state.inspectedZones.includes(zone.id);
       const selected = state.selectedZone === zone.id;
+      const isAmbient = Boolean(zone.ambient && !zone.evidenceId);
+      const isPasscodeHint = Boolean(zone.passcodeHint);
 
-      // Показуємо тихий маркер ✓ ЛИШЕ для вже знайдених точок (ніяких цифр-підказок!)
+      // Показуємо тихий маркер ЛИШЕ для вже знайдених точок (ніяких цифр-підказок!)
       if (found) {
         const pin = document.createElement("button");
         pin.type = "button";
-        pin.className = `hotspot-pin found${selected ? " selected" : ""}`;
+        const kindCls = isPasscodeHint ? " passcode-hint" : isAmbient ? " ambient" : "";
+        pin.className = `hotspot-pin found${kindCls}${selected ? " selected" : ""}`;
         pin.style.left = `${zone.x}%`;
         pin.style.top = `${zone.y}%`;
         pin.title = zone.label;
-        pin.textContent = "✓";
+        pin.textContent = isPasscodeHint ? "🔑" : isAmbient ? "👁" : "✓";
         pin.addEventListener("click", (e) => {
           e.stopPropagation();
           inspectZone(zone.id);
@@ -419,8 +575,10 @@
       if (found) {
         const chip = document.createElement("button");
         chip.type = "button";
-        chip.className = `zone-chip found${selected ? " active" : ""}`;
-        chip.innerHTML = `<span>${escapeHtml(zone.shortLabel)}</span><span class="zone-status">✓</span>`;
+        const chipKind = isPasscodeHint ? " hint-found" : isAmbient ? " ambient-found" : "";
+        const statusMark = isPasscodeHint ? "🔑" : isAmbient ? "👁️" : "✓";
+        chip.className = `zone-chip found${chipKind}${selected ? " active" : ""}`;
+        chip.innerHTML = `<span>${escapeHtml(zone.shortLabel)}</span><span class="zone-status">${statusMark}</span>`;
         chip.addEventListener("click", () => inspectZone(zone.id));
         quickBar.appendChild(chip);
       } else {
@@ -431,46 +589,78 @@
       }
     });
 
+    // 4. Панель інспектора
     const inspector = document.getElementById("zone-inspector");
-    if (!state.selectedZone) {
+    const zone = room.hotspots.find((z) => z.id === state.selectedZone);
+    const orderedNextRooms = [...rooms.slice(roomIdx + 1), ...rooms.slice(0, roomIdx)];
+    const nextUnfinishedRoom = orderedNextRooms.find((r) =>
+      r.hotspots.some((z) => !state.inspectedZones.includes(z.id))
+    );
+
+    if (!zone) {
       inspector.innerHTML = `
         <div class="inspector-placeholder">
-          <div class="placeholder-icon">🔦</div>
-          <h3>Оглянь кімнату</h3>
-          <p>Досліджуй квартиру очима детектива: натискай прямо на предмети інтер’єру на фото — папери, техніку, меблі, двері та передпокій.</p>
-          <div class="mini-tip">Рапорт поліції № 404/11 та записка з коробки вже у твоєму Блокноті (🔎 вгорі). Якщо застрягнеш у кімнаті — скористайся кнопкою «🔦 Ліхтарик».</div>
+          <div class="placeholder-icon">${room.icon}</div>
+          <h3>${escapeHtml(room.introTitle || `Оглянь: ${room.fullName}`)}</h3>
+          <p>${escapeHtml(room.introText || "Натискай прямо на предмети інтер’єру на фото, щоб знайти зачіпки та деталі.")}</p>
+          <div class="mini-tip">У цій кімнаті знайдено <strong>${roomFoundCount} із ${room.hotspots.length}</strong> точок. Перемикай кімнати на панелі вище, а якщо застрягнеш — скористайся кнопкою «🔦 Ліхтарик».</div>
         </div>
       `;
       return;
     }
-    const zone = DATA.apartmentHotspots.find((z) => z.id === state.selectedZone);
-    if (!zone) return;
+
+    const isAmbient = Boolean(zone.ambient && !zone.evidenceId);
+    const isPasscodeHint = Boolean(zone.passcodeHint);
+    const badgeHtml = zone.evidenceId
+      ? `<span class="badge-found">✓ Доказ № ${getEvidenceNumber(zone.evidenceId)}</span>`
+      : isPasscodeHint
+      ? `<span class="badge-found badge-passcode">🔑 Підказка до коду</span>`
+      : `<span class="badge-found badge-ambient">👁️ Деталь огляду</span>`;
+
+    const nextBannerHtml =
+      roomAllFound && nextUnfinishedRoom
+        ? `
+          <div class="room-complete-banner">
+            <span>✓ У кімнаті «${escapeHtml(room.name)}» усе оглянуто</span>
+            <button id="go-next-room-btn" class="btn btn-secondary btn-sm" type="button">
+              ${nextUnfinishedRoom.icon} Далі: ${escapeHtml(nextUnfinishedRoom.name)} →
+            </button>
+          </div>
+        `
+        : "";
 
     inspector.innerHTML = `
       <div class="inspector-head">
         <h3>${escapeHtml(zone.label)}</h3>
-        <span class="badge-found">✓ У Блокноті</span>
+        ${badgeHtml}
       </div>
       <p class="inspector-desc">${zone.description}</p>
       <div class="zoomable-doc" id="zone-artifact-zoom" title="Натисни, щоб збільшити документ">
         ${zone.artifactHtml}
         <span class="zoom-hint-tag">🔍 Натисни, щоб роздивитися ближче</span>
       </div>
+      ${nextBannerHtml}
     `;
 
     inspector.querySelector("#zone-artifact-zoom").addEventListener("click", () => {
       openLightboxHtml(zone.artifactHtml, zone.label);
     });
+
+    const nextRoomBtn = inspector.querySelector("#go-next-room-btn");
+    if (nextRoomBtn && nextUnfinishedRoom) {
+      nextRoomBtn.addEventListener("click", () => switchRoom(nextUnfinishedRoom.id));
+    }
   }
 
   function handleSceneClick(e) {
+    const room = getCurrentRoom();
     const wrap = document.getElementById("apartment-scene-wrap");
     const rect = wrap.getBoundingClientRect();
     const xPct = ((e.clientX - rect.left) / rect.width) * 100;
     const yPct = ((e.clientY - rect.top) / rect.height) * 100;
 
-    // Сортуємо за пріоритетом, щоб келихи перекривали диван у точці дотику
-    const matches = DATA.apartmentHotspots
+    // Сортуємо за пріоритетом, щоб об’єкти на передньому плані перекривали фон у точці дотику
+    const matches = room.hotspots
       .filter((z) => z.hitBox && xPct >= z.hitBox.x1 && xPct <= z.hitBox.x2 && yPct >= z.hitBox.y1 && yPct <= z.hitBox.y2)
       .sort((a, b) => (b.priority || 0) - (a.priority || 0));
 
@@ -487,9 +677,8 @@
       wrap.appendChild(ripple);
       setTimeout(() => ripple.remove(), 750);
       if (fb) {
-        const phrases = [
-          "Тут нічого підозрілого. Придивися до робочого столу, дивана, столика або передпокою.",
-          "Порожньо — спробуй оглянути предмети, документи чи вхідну зону.",
+        const phrases = room.missPhrases || [
+          "Порожньо — спробуй оглянути інші предмети в цій кімнаті.",
           "Слідів тут немає. Перевір інші частини кімнати."
         ];
         fb.textContent = phrases[Math.floor(Math.random() * phrases.length)];
@@ -498,8 +687,9 @@
   }
 
   function triggerFlashlightScan() {
+    const room = getCurrentRoom();
     const layer = document.getElementById("hotspots-layer");
-    const remaining = DATA.apartmentHotspots.filter((z) => !state.inspectedZones.includes(z.id));
+    const remaining = room.hotspots.filter((z) => !state.inspectedZones.includes(z.id));
     if (!remaining.length) return;
     SFX.pinKey();
     remaining.forEach((z) => {
@@ -513,14 +703,31 @@
   }
 
   function inspectZone(zoneId) {
-    const zone = DATA.apartmentHotspots.find((z) => z.id === zoneId);
-    if (!zone) return;
+    const found = findZoneById(zoneId);
+    if (!found) return;
+    const { room, zone } = found;
+    state.activeRoom = room.id;
     state.selectedZone = zoneId;
-    if (!state.inspectedZones.includes(zoneId)) {
+    const isFirstInspect = !state.inspectedZones.includes(zoneId);
+    if (isFirstInspect) {
       state.inspectedZones.push(zoneId);
     }
-    const isNew = collectEvidence(zone.evidenceId);
-    if (!isNew) SFX.pinKey();
+
+    if (zone.evidenceId) {
+      const isNew = collectEvidence(zone.evidenceId);
+      if (!isNew) SFX.pinKey();
+    } else if (isFirstInspect) {
+      if (zone.passcodeHint) {
+        SFX.evidenceFound();
+        showToast("🔑 ПІДКАЗКА ДО РЕЗЕРВНОГО iPHONE", zone.toastText || zone.label, "apartment");
+      } else {
+        SFX.pinKey();
+        showToast("👁️ ДЕТАЛЬ КВАРТИРИ", zone.toastText || zone.label, "apartment");
+      }
+    } else {
+      SFX.pinKey();
+    }
+
     saveState();
     updateCounters();
     renderApartment();
@@ -2063,36 +2270,97 @@
     renderInterrogations(true);
   }
 
-  function openPresentModal() {
+  function getPresentThumbHtml(ev) {
+    const map = {
+      ev_chat_marko: `<img src="assets/portrait-marko.jpg" alt="" class="present-thumb-img" />`,
+      ev_chat_olena_sms: `<img src="assets/portrait-olena.jpg" alt="" class="present-thumb-img" />`,
+      ev_chat_daryna: `<img src="assets/portrait-daryna.jpg" alt="" class="present-thumb-img" />`,
+      ev_olena_alibi: `<img src="assets/portrait-olena.jpg" alt="" class="present-thumb-img" />`,
+      ev_dvr_log: `<img src="assets/portrait-roman.jpg" alt="" class="present-thumb-img" />`,
+      ev_traffic_cam: `<img src="assets/portrait-roman.jpg" alt="" class="present-thumb-img" />`,
+      ev_cctv_impostor: `<img src="assets/cctv-0042.jpg" alt="" class="present-thumb-img" />`,
+      ev_cctv_fake: `<img src="assets/cctv-2214.jpg" alt="" class="present-thumb-img" />`,
+      ev_gallery_clues: `<img src="assets/photo-restaurant.jpg" alt="" class="present-thumb-img" />`
+    };
+    return map[ev.id] || `<span class="present-thumb-ico">${ev.icon}</span>`;
+  }
+
+  function renderPresentModalContent(suspect) {
     const modal = document.getElementById("present-modal");
+    const filtersEl = document.getElementById("present-filters");
     const list = document.getElementById("present-evidence-list");
-    const suspect = DATA.suspects[state.activeSuspect];
     const totalEv = Object.keys(DATA.evidence).length;
     const shownList = (state.presentedTo && state.presentedTo[suspect.id]) || [];
 
-    document.getElementById("present-modal-title").innerHTML =
-      `Пред’явити доказ: ${escapeHtml(suspect.name)}<div class="modal-sub">Лише твої вже знайдені докази (${state.collectedEvidence.length} із ${totalEv})</div>`;
+    const collectedObjs = state.collectedEvidence.map((id) => DATA.evidence[id]).filter(Boolean);
+    const unshownCount = collectedObjs.filter((ev) => !shownList.includes(ev.id)).length;
 
-    list.innerHTML = state.collectedEvidence
-      .map((id) => {
-        const ev = DATA.evidence[id];
-        const alreadyShown = shownList.includes(id);
+    document.getElementById("present-modal-title").innerHTML =
+      `Пред’явити доказ: ${escapeHtml(suspect.name)}<div class="modal-sub">Знайдено ${collectedObjs.length} із ${totalEv} · Ще не показано цьому підозрюваному: <strong>${unshownCount}</strong></div>`;
+
+    if (filtersEl) {
+      const chips = EVIDENCE_CATEGORIES.map((c) => {
+        const count =
+          c.id === "all"
+            ? collectedObjs.length
+            : collectedObjs.filter((ev) => ev.category === c.id).length;
+        return { ...c, count };
+      }).filter((c) => c.id === "all" || c.count > 0);
+
+      if (!chips.some((c) => c.id === presentModalFilter)) {
+        presentModalFilter = "all";
+      }
+
+      filtersEl.innerHTML = chips
+        .map(
+          (c) => `
+          <button class="filter-chip ${presentModalFilter === c.id ? "active" : ""}" data-pf="${c.id}" data-cat="${c.id}" type="button">
+            <span>${c.icon} ${escapeHtml(c.label)}</span>
+            <span class="chip-count">${c.count}</span>
+          </button>
+        `
+        )
+        .join("");
+
+      filtersEl.querySelectorAll("[data-pf]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          SFX.pinKey();
+          presentModalFilter = btn.dataset.pf;
+          renderPresentModalContent(suspect);
+        });
+      });
+    }
+
+    const visibleItems = collectedObjs.filter(
+      (ev) => presentModalFilter === "all" || ev.category === presentModalFilter
+    );
+
+    list.innerHTML = visibleItems
+      .map((ev) => {
+        const alreadyShown = shownList.includes(ev.id);
         const hitConfront =
           alreadyShown &&
           suspect.confrontations.find(
-            (c) => state.brokenConfrontations[c.id] && c.evidenceIds.includes(id)
+            (c) => state.brokenConfrontations[c.id] && c.evidenceIds.includes(ev.id)
           );
-        const cls = hitConfront ? "is-hit" : alreadyShown ? "is-shown" : "";
+        const cls = hitConfront ? "is-hit" : alreadyShown ? "is-shown" : "is-fresh";
         const tag = hitConfront
           ? `<span class="present-tag hit">✓ Спрацювало</span>`
           : alreadyShown
           ? `<span class="present-tag shown">Вже показувала</span>`
-          : "";
+          : `<span class="present-tag fresh">Показати →</span>`;
         return `
-          <button class="present-item ${cls}" data-ev="${ev.id}" type="button">
-            <div class="present-item-head">
-              <strong>${ev.icon} ${escapeHtml(ev.short)}</strong>
+          <button class="present-item ${cls}" data-ev="${ev.id}" data-cat="${ev.category}" type="button">
+            <div class="present-item-top">
+              <div class="present-item-meta">
+                <span class="ev-code-mini">№ ${getEvidenceNumber(ev.id)}</span>
+                <span class="present-cat-label">${escapeHtml(ev.categoryLabel)}</span>
+              </div>
               ${tag}
+            </div>
+            <div class="present-item-head">
+              ${getPresentThumbHtml(ev)}
+              <strong>${escapeHtml(ev.short)}</strong>
             </div>
             <small>${escapeHtml(ev.summary)}</small>
           </button>
@@ -2106,7 +2374,13 @@
         presentEvidenceToSuspect(suspect, b.dataset.ev);
       });
     });
+  }
 
+  function openPresentModal() {
+    const modal = document.getElementById("present-modal");
+    const suspect = DATA.suspects[state.activeSuspect];
+    presentModalFilter = "all";
+    renderPresentModalContent(suspect);
     modal.classList.remove("hidden");
   }
 
@@ -2181,48 +2455,913 @@
   }
 
   // ==========================================================================
-  // ВКЛАДКА 5: БЛОКНОТ + ДОШКА З ЧЕРВОНИМИ НИТКАМИ + ВЕРДИКТ + ШЕРИНГ
+  // ВКЛАДКА 5: БЛОКНОТ + ДОКАЗИ-ЕКСПОНАТИ + ДОШКА З ЧЕРВОНИМИ НИТКАМИ + ВЕРДИКТ
   // ==========================================================================
-  function renderNotebook() {
-    // 1. Докази
-    const cats = [
-      { id: "all", label: `Усі (${state.collectedEvidence.length})` },
-      { id: "apartment", label: "🏠 Квартира" },
-      { id: "phone", label: "📱 Телефон" },
-      { id: "surveillance", label: "📹 Камери" },
-      { id: "interrogation", label: "🗣️ Допити" }
-    ];
-    const filtersEl = document.getElementById("evidence-filters");
-    filtersEl.innerHTML = cats
-      .map(
-        (c) => `<button class="filter-chip ${state.evidenceFilter === c.id ? "active" : ""}" data-f="${c.id}" type="button">${escapeHtml(c.label)}</button>`
-      )
-      .join("");
-    filtersEl.querySelectorAll("[data-f]").forEach((b) => {
-      b.addEventListener("click", () => {
-        state.evidenceFilter = b.dataset.f;
-        renderNotebook();
-      });
+  function getEvidenceMetaStatus(id) {
+    const isNew = state.unseenEvidence.includes(id);
+    const isLinkedOnBoard = DATA.board.links.some(
+      (lk) => state.boardLinksFound.includes(lk.id) && lk.pair.includes(id)
+    );
+    const isBoardNode = DATA.board.nodes.some((n) => n.id === id);
+
+    const brokenBy = [];
+    Object.values(DATA.suspects).forEach((s) => {
+      const hit = s.confrontations.some(
+        (c) => state.brokenConfrontations[c.id] && c.evidenceIds.includes(id)
+      );
+      if (hit) {
+        brokenBy.push(s.name.split(" ")[0]);
+      }
     });
 
+    return { isNew, isLinkedOnBoard, isBoardNode, brokenBy };
+  }
+
+  function markEvidenceSeen(id) {
+    if (!state.unseenEvidence.includes(id)) return;
+    state.unseenEvidence = state.unseenEvidence.filter((x) => x !== id);
+    saveState();
+    updateCounters();
+    const card = document.querySelector(`.evidence-card[data-ev-id="${id}"]`);
+    if (card) {
+      card.classList.remove("is-new");
+      const newPill = card.querySelector(".ev-status-pill.pill-new");
+      if (newPill) newPill.remove();
+    }
+    updateEvidenceToolbarDynamic();
+  }
+
+  function markAllEvidenceSeen() {
+    if (!state.unseenEvidence.length) return;
+    state.unseenEvidence = [];
+    saveState();
+    updateCounters();
+    renderEvidenceSection();
+  }
+
+  function getEvidencePreviewHtml(ev) {
+    switch (ev.id) {
+      case "ev_box_note":
+        return `
+          <div class="ev-preview ev-prev-kraft">
+            <div class="ev-prev-stamp">ПОСИЛКА · 18.11 · ПОДІЛ</div>
+            <div class="ev-prev-quote">«Вона не поїхала у Варшаву. Поліція не дивилася в деталі…»</div>
+            <div class="ev-prev-chips"><span>🔑 Ключі 404</span><span>📱 iPhone SE</span></div>
+          </div>`;
+
+      case "ev_police_report":
+        return `
+          <div class="ev-preview ev-prev-police">
+            <div class="ev-prev-paper-head">НПУ · РАПОРТ № 404/11</div>
+            <div class="ev-prev-police-stamp">ЗАКРИТО</div>
+            <div class="ev-prev-paper-sub">Версія: від’їзд до Варшави о 00:42</div>
+            <div class="ev-prev-paper-meta">Кравчук С.І. · 27.03.1994 · <strong>164 см</strong></div>
+          </div>`;
+
+      case "ev_dossier_skhidnyi":
+        return `
+          <div class="ev-preview ev-prev-news">
+            <div class="ev-prev-news-head">КИЇВСЬКИЙ ВІСНИК · 20 ЖОВТНЯ</div>
+            <div class="ev-prev-news-title">Трагедія на ЖК «Східний» · Віктор Гнатюк</div>
+            <div class="ev-prev-red-note">✏️ 19.10 — підробили датчики й стерли відео</div>
+          </div>`;
+
+      case "ev_usb_adapter":
+        return `
+          <div class="ev-preview ev-prev-term">
+            <div class="ev-prev-term-line">[22:09:04] RM -RF /S_BACKUP/* (FORCE)</div>
+            <div class="ev-prev-term-row">
+              <span class="ev-prev-metal">🔌 USB-C «M.D.»</span>
+              <span class="ev-prev-term-warn">UNSAFE_EJECT</span>
+            </div>
+          </div>`;
+
+      case "ev_wine_glasses":
+        return `
+          <div class="ev-preview ev-prev-lab">
+            <div class="ev-prev-lab-top"><span>ХІМІЧНИЙ ЕКСПРЕС-ТЕСТ</span><span class="ev-prev-alert-dot">● ПОЗИТИВНО</span></div>
+            <div class="ev-prev-lab-bar"><span>Келих № 2 · вино + осад</span><strong>ЗОПІКЛОН</strong></div>
+          </div>`;
+
+      case "ev_pharmacy_receipt":
+        return `
+          <div class="ev-preview ev-prev-receipt">
+            <div class="ev-prev-stub">
+              <div class="stub-title">АПТЕКА «ФАРМАЦІЯ» № 12</div>
+              <div class="stub-row"><span>14.11 · 18:40</span><strong>ZOP-7.5</strong></div>
+              <div class="stub-sub">вул. Сагайдачного, 24 · ГОТІВКА</div>
+            </div>
+            <div class="ev-prev-side-tag">💍 Зламана<br/>сережка</div>
+          </div>`;
+
+      case "ev_torn_note":
+        return `
+          <div class="ev-preview ev-prev-threat">
+            <div class="ev-prev-threat-quote">«Завтра о 10:00 оригінали мають бути в мене, інакше статтю читатимеш у реанімації.»</div>
+            <div class="ev-prev-threat-mark">ТИСНЕННЯ: АТЛАНТ-БУД</div>
+          </div>`;
+
+      case "ev_orthosis_shoes":
+        return `
+          <div class="ev-preview ev-prev-receipt">
+            <div class="ev-prev-stub">
+              <div class="stub-title">АПТЕКА ДОБРОГО ДНЯ</div>
+              <div class="stub-row"><span>13.11 · 15:05</span><strong>ОРТЕЗ (R)</strong></div>
+              <div class="stub-sub">Картка *8841 · 1 420.00 грн</div>
+            </div>
+            <div class="ev-prev-side-tag">👟 37 р.<br/>удома</div>
+          </div>`;
+
+      case "ev_passport_home":
+        return `
+          <div class="ev-preview ev-prev-passport">
+            <div class="ev-prev-pass-book">
+              <div class="pass-top">УКРАЇНА · PASSPORT</div>
+              <div class="pass-num">FH 409218</div>
+              <div class="pass-sub">27.03.1994 · до 2031</div>
+            </div>
+            <div class="ev-prev-side-tag">🛏️ Лежить<br/>у спальні</div>
+          </div>`;
+
+      case "ev_blister_trash":
+        return `
+          <div class="ev-preview ev-prev-foil">
+            <div class="ev-prev-foil-top">
+              <span>БЛІСТЕР ZOP-7.5</span>
+              <span class="foil-dots"><i></i><i></i> 2/2 ПОРОЖНІ</span>
+            </div>
+            <div class="ev-prev-foil-bar">
+              <span>15 мг · подвійна доза</span>
+              <strong>🥄 Порошок на ложці</strong>
+            </div>
+          </div>`;
+
+      case "ev_fridge_plans":
+        return `
+          <div class="ev-preview ev-prev-fridge">
+            <div class="ev-prev-sticky-row">
+              <span class="ev-sticky"><strong>14.11 · 21:40</strong><br/>розмова з М.</span>
+              <span class="ev-sticky alt"><strong>15.11 · 10:00</strong><br/>текст Лєні</span>
+            </div>
+            <div class="ev-prev-fridge-foot">🛒 Свіжі продукти · чек 14.11 о 17:45</div>
+          </div>`;
+
+      case "ev_bathroom_meds":
+        return `
+          <div class="ev-preview ev-prev-meds">
+            <div class="ev-prev-meds-head"><span>✚ ДОМАШНЯ АПТЕЧКА</span><span class="meds-ok">✓ БЕЗ СНОДІЙНИХ</span></div>
+            <div class="ev-prev-meds-items"><span>Ібупрофен</span><span>Бинт 13.11</span><span>Гель</span><span>Вітамін D</span></div>
+          </div>`;
+
+      case "ev_balcony_recorder":
+        return `
+          <div class="ev-preview ev-prev-recorder">
+            <div class="ev-prev-rec-head"><span class="rec-led">● REC 14.11 · 16:40</span><span>ЛОДЖІЯ · АРХІВ</span></div>
+            <div class="ev-prev-rec-quote">«Не вірте версії про втечу. О 21:40 прийде людина…»</div>
+            <div class="ev-prev-rec-wave" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          </div>`;
+
+      case "ev_chat_marko":
+        return `
+          <div class="ev-preview ev-prev-chat">
+            <img src="assets/portrait-marko.jpg" alt="Марко Дорош" class="ev-prev-avatar" />
+            <div class="ev-prev-chat-body">
+              <div class="ev-prev-chat-name">Марко Дорош <span>13–14.11</span></div>
+              <div class="ev-prev-bubble">«Прийду завтра о 21:40. Тільки нікому ні слова…»</div>
+              <div class="ev-prev-voice-chip">🎙️ Голосове 0:15 · Паркінг · Осокорки</div>
+            </div>
+          </div>`;
+
+      case "ev_chat_olena_sms":
+        return `
+          <div class="ev-preview ev-prev-chat">
+            <img src="assets/portrait-olena.jpg" alt="Олена Савченко" class="ev-prev-avatar" />
+            <div class="ev-prev-chat-body">
+              <div class="ev-prev-chat-name">Лєна (Редакція) <span>12–14.11</span></div>
+              <div class="ev-prev-bubble">«Дай мені 48 годин, я тягну час і рятую редакцію.»</div>
+              <div class="ev-prev-voice-chip">🎙️ Голосове 0:12 · Звертається «Лєна»</div>
+            </div>
+          </div>`;
+
+      case "ev_chat_daryna":
+        return `
+          <div class="ev-preview ev-prev-chat">
+            <img src="assets/portrait-daryna.jpg" alt="Дарина Коваль" class="ev-prev-avatar" />
+            <div class="ev-prev-chat-body">
+              <div class="ev-prev-chat-name">Дарина (кв. 405) <span>5–14.11</span></div>
+              <div class="ev-prev-bubble">«Запускаємо “План В”. Зайдеш о 22:25…»</div>
+              <div class="ev-prev-voice-chip">🎙️ Голосове 0:12 · Запасний ключ</div>
+            </div>
+          </div>`;
+
+      case "ev_smart_speaker":
+        return `
+          <div class="ev-preview ev-prev-iot">
+            <div class="ev-prev-iot-row"><span>📶 Marko-iPhone</span><strong>21:41 → 22:12</strong></div>
+            <div class="ev-prev-iot-row accent"><span>🔊 Marshall «Нічний джаз»</span><strong>22:16 · 75% Loop</strong></div>
+            <div class="ev-prev-iot-row"><span>📱 Solomiya-Main</span><span>вихід 00:39</span></div>
+          </div>`;
+
+      case "ev_gallery_clues":
+        return `
+          <div class="ev-preview ev-prev-photo">
+            <img src="assets/photo-restaurant.jpg" alt="Знімок біля ресторану" class="ev-prev-bg-img" />
+            <div class="ev-prev-photo-scrim"></div>
+            <div class="ev-prev-photo-top"><span>🖼️ АРХІВ iPHONE</span><span>3 ЗНІМКИ</span></div>
+            <div class="ev-prev-photo-chips"><span>🏥 Травма 13.11</span><span>📐 S-4827</span><span>🍽️ Прага</span></div>
+          </div>`;
+
+      case "ev_vault_1910":
+        return `
+          <div class="ev-preview ev-prev-vault">
+            <div class="ev-prev-vault-top"><span>🔓 СЕЙФ РОЗШИФРОВАНО</span><span>PIN 1910</span></div>
+            <div class="ev-prev-vault-title">«Східний: Особисте» — План В (22:25)</div>
+            <div class="ev-prev-vault-sub">Дарина Гнатюк · сестра інженера · червоне пальто</div>
+          </div>`;
+
+      case "ev_vault_4827":
+        return `
+          <div class="ev-preview ev-prev-vault alert">
+            <div class="ev-prev-vault-top"><span>⚠️ АРХІВ ДАТЧИКА S-4827</span><span>PIN 4827</span></div>
+            <div class="ev-prev-vault-title">m.dorosh_sys · 14.8mm → 0.4mm</div>
+            <div class="ev-prev-vault-sub">CAMERA_FLOOR_9 WIPED · Переказ $80,000</div>
+          </div>`;
+
+      case "ev_cctv_impostor":
+        return `
+          <div class="ev-preview ev-prev-cctv">
+            <img src="assets/cctv-0042.jpg" alt="Камера 00:42" class="ev-prev-bg-img" />
+            <div class="ev-prev-cctv-scan"></div>
+            <div class="ev-prev-cctv-hud">
+              <span class="cctv-rec">● REC 00:42:19</span>
+              <span class="cctv-tag">ДВІЙНИК · ~174 СМ</span>
+            </div>
+            <div class="ev-prev-cctv-foot">CAM_ENTRANCE_01 · Рівна хода без ортеза</div>
+          </div>`;
+
+      case "ev_cctv_fake":
+        return `
+          <div class="ev-preview ev-prev-cctv">
+            <img src="assets/cctv-2214.jpg" alt="Камера 22:14" class="ev-prev-bg-img" />
+            <div class="ev-prev-cctv-scan"></div>
+            <div class="ev-prev-cctv-hud">
+              <span class="cctv-rec danger">● ПІДРОБКА 22:14</span>
+              <span class="cctv-tag danger">СУХО · БЕЗ ЗНАКА</span>
+            </div>
+            <div class="ev-prev-cctv-foot">CAM_ENTRANCE_01 · Підміна архівним відео</div>
+          </div>`;
+
+      case "ev_parking_log":
+        return `
+          <div class="ev-preview ev-prev-ledger">
+            <div class="ev-prev-ledger-head">КПП ПІДЗЕМНОГО ПАРКІНГУ · 14–15.11</div>
+            <div class="ev-prev-ledger-row"><span>21:36 В’ЇЗД</span><strong>Сірий седан · кв. 404</strong></div>
+            <div class="ev-prev-ledger-row hot"><span>22:21 ВИЇЗД</span><strong>Сірий седан · кв. 404</strong></div>
+          </div>`;
+
+      case "ev_olena_alibi":
+        return `
+          <div class="ev-preview ev-prev-chat interro">
+            <img src="assets/portrait-olena.jpg" alt="Олена Савченко" class="ev-prev-avatar" />
+            <div class="ev-prev-chat-body">
+              <div class="ev-prev-chat-name">АЗС OKKO · Квитанція <span>15.11 · 00:28</span></div>
+              <div class="ev-prev-bubble">42-й км Житомирської траси · Залізне алібі</div>
+              <div class="ev-prev-voice-chip ok">✓ Підтверджено чеком банку</div>
+            </div>
+          </div>`;
+
+      case "ev_dvr_log":
+        return `
+          <div class="ev-preview ev-prev-chat interro">
+            <img src="assets/portrait-roman.jpg" alt="Роман Кривоніс" class="ev-prev-avatar" />
+            <div class="ev-prev-chat-body">
+              <div class="ev-prev-chat-name">Сервер камер ЖК <span>14.11 · 22:09:44</span></div>
+              <div class="ev-prev-bubble mono">LOGIN contractor_net_04 → LOOP CAM_01</div>
+              <div class="ev-prev-voice-chip warn">💻 Передав Роман Кривоніс</div>
+            </div>
+          </div>`;
+
+      case "ev_traffic_cam":
+        return `
+          <div class="ev-preview ev-prev-chat interro">
+            <img src="assets/portrait-roman.jpg" alt="Роман Кривоніс" class="ev-prev-avatar" />
+            <div class="ev-prev-chat-body">
+              <div class="ev-prev-chat-name">«Безпечне місто» <span>14 / 15 / 17.11</span></div>
+              <div class="ev-prev-bubble">22:44 Південний міст → Осокорки (повтор ×2)</div>
+              <div class="ev-prev-voice-chip warn">🛣️ Повернення о 00:55 · 1 водій</div>
+            </div>
+          </div>`;
+
+      default:
+        return `
+          <div class="ev-preview ev-prev-generic">
+            <span class="ev-prev-big-ico">${ev.icon}</span>
+            <span>${escapeHtml(ev.categoryLabel)}</span>
+          </div>`;
+    }
+  }
+
+  function buildEvidenceLightboxContent(ev) {
+    const num = getEvidenceNumber(ev.id);
+    const status = getEvidenceMetaStatus(ev.id);
+    let artifactBody = "";
+    let jumpBtn = null;
+
+    // 1. Квартира (усі 5 кімнат): використовуємо оригінальний HTML-артефакт зони
+    const zoneHit = findZoneByEvidenceId(ev.id);
+    if (zoneHit) {
+      artifactBody = zoneHit.zone.artifactHtml;
+      jumpBtn = {
+        label: `🏠 Оглянути у кімнаті «${zoneHit.room.name}»`,
+        action: () => {
+          state.activeRoom = zoneHit.room.id;
+          state.selectedZone = zoneHit.zone.id;
+          saveState();
+          switchTab("apartment");
+        }
+      };
+    } else if (ev.id === "ev_box_note") {
+      artifactBody = `
+        <div class="doc-artifact ev-sheet-parcel">
+          <div class="parcel-label-top">
+            <span>КУР’ЄРСЬКА ПОСИЛКА · БЕЗ ВІДПРАВНИКА</span>
+            <span>18 ЛИСТОПАДА · ПОДІЛ (ГОТІВКА)</span>
+          </div>
+          <div class="parcel-contents">
+            <div>🔑 Зв’язка ключів від кв. № 404</div>
+            <div>📱 Резервний iPhone SE Соломії</div>
+            <div>📝 Аркуш із друкованим текстом</div>
+          </div>
+          <blockquote class="parcel-quote">
+            «Вона не поїхала у Варшаву. Поліція не дивилася в деталі. Перевір ніч 14 листопада з 21:00 до 01:30. Не довіряй нікому на слово.»
+          </blockquote>
+        </div>`;
+    } else if (ev.id === "ev_police_report") {
+      artifactBody = `
+        <div class="police-dossier-sheet">
+          <div class="police-sheet-head">
+            <div>
+              <div class="police-sheet-org">НАЦІОНАЛЬНА ПОЛІЦІЯ УКРАЇНИ · м. КИЇВ</div>
+              <h2>Поліцейський рапорт № 404/11</h2>
+            </div>
+            <span class="police-closed-stamp">ПЕРЕВІРКУ ЗАКРИТО</span>
+          </div>
+          <div class="police-meta-grid">
+            <div class="police-meta-item"><span>Особа</span><strong>Кравчук Соломія Ігорівна</strong></div>
+            <div class="police-meta-item"><span>Дата народження</span><strong>27.03.1994 (31 рік)</strong></div>
+            <div class="police-meta-item"><span>Зріст (за паспортом)</span><strong>164 см</strong></div>
+            <div class="police-meta-item"><span>Транспорт / адреса</span><strong>Без авто · ЖК «Берковецький Двір», кв. 404</strong></div>
+          </div>
+          <div class="police-facts-block">
+            <div class="police-facts-label">ПІДСТАВИ ДЛЯ ЗАКРИТТЯ ПЕРЕВІРКИ (15 ЛИСТОПАДА):</div>
+            <ul>
+              <li><strong>00:42</strong> — камера під’їзду зафіксувала жінку в червоному пальті Соломії з дорожньою валізою, яка сіла в таксі до вокзалу.</li>
+              <li><strong>01:18</strong> — з картки Соломії оплачено квиток «Київ — Варшава» (безконтактна оплата NFC через смартфон, PIN не вводився).</li>
+              <li><strong>01:22</strong> — Олені Савченко надійшло SMS: <em>«Олено, я не витримала тиску. Купила квиток на Варшаву. Не шукай мене.»</em> Після цього телефон вимкнувся.</li>
+            </ul>
+          </div>
+          <div class="police-verdict-line"><strong>Висновок слідчого:</strong> ознак кримінального правопорушення не встановлено. Справу закрито за 48 годин.</div>
+        </div>`;
+    } else if (ev.id === "ev_chat_marko" || ev.id === "ev_chat_olena_sms" || ev.id === "ev_chat_daryna") {
+      const chat = DATA.phone.chats.find((c) => c.evidenceId === ev.id);
+      if (chat) {
+        artifactBody = `
+          <div class="doc-artifact ev-sheet-chat">
+            <div class="ev-sheet-chat-head">
+              <img src="${chat.avatar}" alt="${escapeHtml(chat.name)}" class="ev-sheet-avatar" />
+              <div>
+                <strong>${escapeHtml(chat.name)}</strong>
+                <span>${escapeHtml(chat.subtitle)} · Витяг з iPhone Соломії</span>
+              </div>
+            </div>
+            <div class="ev-sheet-msgs">
+              ${chat.messages
+                .map((m) =>
+                  m.voice
+                    ? `<div class="ev-sheet-msg ${m.from}">
+                         <div class="ev-sheet-msg-time">${escapeHtml(m.time)} · 🎙️ Голосове (${escapeHtml(m.voice.duration)})</div>
+                         <div class="ev-sheet-msg-voice">${escapeHtml(m.voice.transcript)}</div>
+                       </div>`
+                    : `<div class="ev-sheet-msg ${m.from}">
+                         <div class="ev-sheet-msg-time">${escapeHtml(m.time)}</div>
+                         <div>${escapeHtml(m.text)}</div>
+                       </div>`
+                )
+                .join("")}
+            </div>
+          </div>`;
+        jumpBtn = {
+          label: "📱 Відкрити цей чат у телефоні (із голосом)",
+          action: () => {
+            state.phoneView = "chats";
+            state.phoneSubId = chat.id;
+            saveState();
+            switchTab("phone");
+          }
+        };
+      }
+    } else if (ev.id === "ev_smart_speaker") {
+      artifactBody = `
+        <div class="doc-artifact doc-terminal">
+          <div class="doc-head">ЖУРНАЛ ДОМАШНЬОЇ МЕРЕЖІ ТА ПРИСТРОЇВ · КВ. № 404</div>
+          <div class="ev-sheet-subhead">📶 WI-FI РОУТЕР</div>
+          ${DATA.phone.smartHome.wifiLogs
+            .map((w) => `<div class="lab-row"><span><code>${escapeHtml(w.time)}</code> · ${escapeHtml(w.device)}</span><strong>${escapeHtml(w.event)}</strong></div>`)
+            .join("")}
+          <div class="ev-sheet-subhead" style="margin-top:12px;">🔊 КОЛОНКА MARSHALL ACTON II</div>
+          ${DATA.phone.smartHome.speakerLogs
+            .map((s) => `<div class="lab-row"><span><code>${escapeHtml(s.time)}</code></span><strong>${escapeHtml(s.action)}</strong></div>`)
+            .join("")}
+        </div>`;
+      jumpBtn = {
+        label: "📱 Відкрити «Дім» у телефоні",
+        action: () => {
+          state.phoneView = "smarthome";
+          state.phoneSubId = null;
+          saveState();
+          switchTab("phone");
+        }
+      };
+    } else if (ev.id === "ev_gallery_clues") {
+      artifactBody = `
+        <div class="ev-sheet-gallery">
+          ${DATA.phone.gallery
+            .map(
+              (p) => `
+              <div class="ev-sheet-gal-card">
+                <div class="ev-sheet-gal-head">
+                  <strong>${escapeHtml(p.title)}</strong>
+                  <span>${escapeHtml(p.date)}</span>
+                </div>
+                ${p.html}
+                <div class="ev-sheet-gal-cap">${escapeHtml(p.caption)}</div>
+              </div>
+            `
+            )
+            .join("")}
+        </div>`;
+      jumpBtn = {
+        label: "📱 Відкрити «Фото» у телефоні",
+        action: () => {
+          state.phoneView = "gallery";
+          state.phoneSubId = null;
+          saveState();
+          switchTab("phone");
+        }
+      };
+    } else if (ev.id === "ev_vault_1910" || ev.id === "ev_vault_4827") {
+      const note = DATA.phone.notes.find((n) => n.evidenceId === ev.id);
+      if (note) {
+        artifactBody = `
+          <div class="doc-artifact doc-terminal">
+            <div class="doc-head">🔓 РОЗШИФРОВАНА НОТАТКА · ${escapeHtml(note.date.toUpperCase())} · PIN ${escapeHtml(note.pin)}</div>
+            <h4 style="margin-bottom:10px; font-family:var(--font-serif); color:#fff;">${escapeHtml(note.title.replace(/^🔒\s*/, ""))}</h4>
+            <pre>${escapeHtml(note.content)}</pre>
+          </div>`;
+        jumpBtn = {
+          label: "📱 Відкрити «Нотатки» у телефоні",
+          action: () => {
+            state.phoneView = "notes";
+            state.phoneSubId = note.id;
+            saveState();
+            switchTab("phone");
+          }
+        };
+      }
+    } else if (ev.id === "ev_cctv_impostor" || ev.id === "ev_cctv_fake") {
+      const frame = DATA.surveillance.cctvFrames.find((f) => f.analysis && f.analysis.evidenceId === ev.id);
+      if (frame) {
+        const markersHtml = frame.analysis.markers
+          .map(
+            (m) => `
+            <div class="forensic-marker" style="left:${m.x}%; top:${m.y}%;">
+              <div class="forensic-ring"></div>
+              <div class="forensic-tag">${escapeHtml(m.label)}</div>
+            </div>`
+          )
+          .join("");
+        artifactBody = `
+          <div class="ev-sheet-cctv">
+            <div class="cctv-screen">
+              <img src="${frame.image}" alt="${escapeHtml(frame.caption)}" />
+              <div class="cctv-hud-top">
+                <span>${escapeHtml(frame.camera)}</span>
+                <span>● ${escapeHtml(frame.time)}</span>
+              </div>
+              ${markersHtml}
+            </div>
+            <div class="clue-callout" style="margin-top:12px;">${escapeHtml(frame.analysis.foundText)}</div>
+          </div>`;
+        jumpBtn = {
+          label: "📹 Відкрити кадр у розділі «Камери»",
+          action: () => {
+            state.activeCctv = frame.id;
+            state.compareMode = false;
+            saveState();
+            switchTab("surveillance");
+          }
+        };
+      }
+    } else if (ev.id === "ev_parking_log") {
+      artifactBody = `
+        <div class="doc-artifact doc-terminal">
+          <div class="doc-head">КПП ПІДЗЕМНОГО ПАРКІНГУ · ЖУРНАЛ ШЛАГБАУМА (14–15 ЛИСТОПАДА)</div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>Час</th><th>Напрямок</th><th>Транспорт</th><th>Пропуск</th></tr>
+              </thead>
+              <tbody>
+                ${DATA.surveillance.parkingLog
+                  .map(
+                    (r) => `
+                    <tr>
+                      <td><code>${escapeHtml(r.time)}</code></td>
+                      <td><strong>${escapeHtml(r.dir)}</strong></td>
+                      <td>${escapeHtml(r.vehicle)}</td>
+                      <td>${escapeHtml(r.pass)}</td>
+                    </tr>`
+                  )
+                  .join("")}
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+      jumpBtn = {
+        label: "📹 Перейти до розділу «Камери й паркінг»",
+        action: () => switchTab("surveillance")
+      };
+    } else if (ev.id === "ev_olena_alibi") {
+      artifactBody = `
+        <div class="doc-artifact doc-receipt">
+          <div class="receipt-brand">АЗК «OKKO» № 042 · ЖИТОМИРСЬКА ТРАСА</div>
+          <div class="receipt-sub">42-й км автодороги М-06 Київ — Чоп</div>
+          <div class="receipt-line">--------------------------------</div>
+          <div class="receipt-row"><span>Дата / час оплати:</span><span><strong>15.11 · 00:28:14</strong></span></div>
+          <div class="receipt-row"><span>Пальне PULLS 95 (38.0 л):</span><span>2 356.00 ГРН</span></div>
+          <div class="receipt-row"><span>Американо XL:</span><span>79.00 ГРН</span></div>
+          <div class="receipt-row"><span>Оплата карткою:</span><span>САВЧЕНКО О. (PIN OK)</span></div>
+          <div class="receipt-line">--------------------------------</div>
+          <div class="receipt-foot">ПІДТВЕРДЖЕНО БАНКІВСЬКОЮ ВИПИСКОЮ · ФІЗИЧНО НЕ В КИЄВІ О 00:42</div>
+        </div>`;
+    } else if (ev.id === "ev_dvr_log") {
+      artifactBody = `
+        <div class="doc-artifact doc-terminal">
+          <div class="doc-head">СЕРВЕР ВІДЕОНАГЛЯДУ ЖК «БЕРКОВЕЦЬКИЙ ДВІР» · AUDIT LOG</div>
+          <pre>[14.11 · 22:09:41] REMOTE_SSH_AUTH: IP=185.220.xx.xx (VPN_EXIT)
+[14.11 · 22:09:44] LOGIN_SUCCESS: user="contractor_net_04" (сервісний ключ підрядника)
+[14.11 · 22:09:52] CMD: INJECT_ARCHIVE_STREAM(target=CAM_ENTRANCE_01, duration=30m)
+[14.11 · 22:10:03] STATUS: STREAM_REPLACED · TIMESTAMP_OVERLAY=ON
+[14.11 · 22:40:00] STATUS: LIVE_FEED_RESTORED</pre>
+          <div class="clue-callout">💻 За свідченням Романа Кривоноса, систему відеонагляду цього ЖК два роки тому встановлювала ІТ-компанія Марка Дороша.</div>
+        </div>`;
+    } else if (ev.id === "ev_traffic_cam") {
+      artifactBody = `
+        <div class="doc-artifact doc-terminal">
+          <div class="doc-head">СИСТЕМА «БЕЗПЕЧНЕ МІСТО» · ВИТЯГ РУХУ ТРАНСПОРТУ (СІРИЙ СЕДАН)</div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>Дата і час</th><th>Камера / рубіж</th><th>Напрямок і примітка</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><code>14.11 · 22:44</code></td><td>Південний міст (схід)</td><td>Рух на Лівий берег (після виїзду з паркінгу о 22:21)</td></tr>
+                <tr><td><code>14.11 · 22:57</code></td><td>вул. Центральна</td><td>З’їзд у бік дачного масиву <strong>Осокорки</strong> (далі камер немає)</td></tr>
+                <tr><td><code>15.11 · 00:55</code></td><td>Південний міст (захід)</td><td>Повернення до центру · у салоні лише водій</td></tr>
+                <tr><td><code>15.11 · 19:15–19:58</code></td><td>Південний міст ↔ Осокорки</td><td>Повторна вечірня поїздка (~40 хв на місці)</td></tr>
+                <tr><td><code>17.11 · 20:05–20:42</code></td><td>Південний міст ↔ Осокорки</td><td>Третя поїздка того самого авто (~40 хв на місці)</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>`;
+    }
+
+    const pills = [];
+    if (status.isLinkedOnBoard) pills.push(`<span class="ev-status-pill pill-board">🧵 Пов’язано на дошці</span>`);
+    if (status.brokenBy.length) pills.push(`<span class="ev-status-pill pill-hit">💥 Викрито: ${escapeHtml(status.brokenBy.join(", "))}</span>`);
+
+    const html = `
+      <div class="ev-lightbox-sheet" data-cat="${ev.category}">
+        <div class="ev-lb-meta">
+          <div class="ev-lb-meta-left">
+            <span class="ev-code">ДОКАЗ № ${num}</span>
+            <span class="ev-cat-pill" data-cat="${ev.category}">${getCategoryIcon(ev.category)} ${escapeHtml(ev.categoryLabel)}</span>
+          </div>
+          ${pills.length ? `<div class="ev-status-row">${pills.join("")}</div>` : ""}
+        </div>
+
+        <h3 class="ev-lb-title">${escapeHtml(ev.title)}</h3>
+
+        <div class="ev-lb-artifact">${artifactBody}</div>
+
+        <div class="ev-lb-note">
+          <div class="ev-lb-note-label">ПРОТОКОЛ ФІКСАЦІЇ</div>
+          <p>${escapeHtml(ev.detail)}</p>
+        </div>
+
+        ${
+          jumpBtn || status.isBoardNode
+            ? `<div class="ev-lb-actions">
+                ${jumpBtn ? `<button id="ev-lb-jump-btn" class="btn btn-secondary btn-sm" type="button">${escapeHtml(jumpBtn.label)}</button>` : ""}
+                ${status.isBoardNode ? `<button id="ev-lb-board-btn" class="btn btn-amber btn-sm" type="button">🧵 Перейти на Дошку зв’язків</button>` : ""}
+              </div>`
+            : ""
+        }
+      </div>
+    `;
+
+    return { html, jumpBtn };
+  }
+
+  function openEvidenceLightbox(id) {
+    const ev = DATA.evidence[id];
+    if (!ev) return;
+    SFX.pinKey();
+    markEvidenceSeen(id);
+    const { html, jumpBtn } = buildEvidenceLightboxContent(ev);
+    openLightboxHtml(html, `ДОКАЗ № ${getEvidenceNumber(id)} · ${ev.short}`);
+
+    const stage = document.getElementById("lightbox-stage");
+    const jBtn = stage.querySelector("#ev-lb-jump-btn");
+    if (jBtn && jumpBtn) {
+      jBtn.addEventListener("click", () => {
+        document.getElementById("lightbox-modal").classList.add("hidden");
+        jumpBtn.action();
+      });
+    }
+    const bBtn = stage.querySelector("#ev-lb-board-btn");
+    if (bBtn) {
+      bBtn.addEventListener("click", () => {
+        document.getElementById("lightbox-modal").classList.add("hidden");
+        switchTab("notebook");
+        switchSubtab("board");
+      });
+    }
+  }
+
+  function updateEvidenceToolbarDynamic() {
+    const totalEv = EVIDENCE_ORDER.length;
+    const collected = state.collectedEvidence.length;
+    const pct = Math.round((collected / totalEv) * 100);
+
+    const countEl = document.getElementById("ev-tb-count");
+    const pctEl = document.getElementById("ev-tb-pct");
+    const fillEl = document.getElementById("ev-tb-fill");
+    const unseenWrap = document.getElementById("ev-tb-unseen-wrap");
+    const expandBtn = document.getElementById("ev-expand-all-btn");
+
+    if (countEl) countEl.textContent = `${collected} / ${totalEv}`;
+    if (pctEl) pctEl.textContent = `${pct}%`;
+    if (fillEl) {
+      fillEl.style.width = `${pct}%`;
+      fillEl.classList.toggle("complete", collected >= totalEv);
+    }
+    if (unseenWrap) {
+      const n = state.unseenEvidence.length;
+      unseenWrap.innerHTML =
+        n > 0
+          ? `<button id="ev-mark-seen-btn" class="ev-unseen-btn" type="button">✨ ${n} нових · Позначити переглянутими</button>`
+          : "";
+      const markBtn = document.getElementById("ev-mark-seen-btn");
+      if (markBtn) markBtn.addEventListener("click", markAllEvidenceSeen);
+    }
+    if (expandBtn) {
+      expandBtn.classList.toggle("active", evidenceExpandAll);
+      expandBtn.textContent = evidenceExpandAll ? "▴ Згорнути описи" : "▾ Усі описи";
+    }
+  }
+
+  function ensureEvidenceToolbar() {
+    const toolbar = document.getElementById("evidence-toolbar");
+    if (!toolbar) return;
+
+    if (!toolbar.dataset.mounted) {
+      toolbar.dataset.mounted = "1";
+      toolbar.innerHTML = `
+        <div class="ev-progress-box">
+          <div class="ev-progress-head">
+            <span class="ev-progress-label">АРХІВ РЕЧОВИХ ДОКАЗІВ</span>
+            <span class="ev-progress-nums"><strong id="ev-tb-count">0 / 21</strong> <span id="ev-tb-pct" class="muted">0%</span></span>
+          </div>
+          <div class="ev-progress-track">
+            <div id="ev-tb-fill" class="ev-progress-fill" style="width:0%"></div>
+          </div>
+        </div>
+        <div class="ev-toolbar-controls">
+          <div class="ev-search-wrap">
+            <span class="ev-search-ico" aria-hidden="true">🔎</span>
+            <input id="evidence-search" class="ev-search-input" type="search" placeholder="Пошук: час, ім’я, код (напр. S-4827)..." autocomplete="off" />
+            <button id="evidence-search-clear" class="ev-search-clear hidden" type="button" aria-label="Очистити пошук">✕</button>
+          </div>
+          <button id="ev-expand-all-btn" class="ev-toggle-all-btn" type="button">▾ Усі описи</button>
+        </div>
+        <div id="ev-tb-unseen-wrap" class="ev-tb-unseen-wrap"></div>
+      `;
+
+      const input = document.getElementById("evidence-search");
+      const clearBtn = document.getElementById("evidence-search-clear");
+      input.addEventListener("input", () => {
+        evidenceSearchQuery = input.value;
+        clearBtn.classList.toggle("hidden", !evidenceSearchQuery.trim());
+        renderEvidenceGrid();
+      });
+      clearBtn.addEventListener("click", () => {
+        evidenceSearchQuery = "";
+        input.value = "";
+        clearBtn.classList.add("hidden");
+        renderEvidenceGrid();
+        input.focus();
+      });
+
+      document.getElementById("ev-expand-all-btn").addEventListener("click", () => {
+        SFX.pinKey();
+        evidenceExpandAll = !evidenceExpandAll;
+        if (evidenceExpandAll) {
+          state.collectedEvidence.forEach((id) => expandedEvidenceIds.add(id));
+        } else {
+          expandedEvidenceIds.clear();
+        }
+        updateEvidenceToolbarDynamic();
+        renderEvidenceGrid();
+      });
+    }
+
+    const input = document.getElementById("evidence-search");
+    const clearBtn = document.getElementById("evidence-search-clear");
+    if (input && input.value !== evidenceSearchQuery) {
+      input.value = evidenceSearchQuery;
+    }
+    if (clearBtn) {
+      clearBtn.classList.toggle("hidden", !evidenceSearchQuery.trim());
+    }
+    updateEvidenceToolbarDynamic();
+  }
+
+  function renderEvidenceFilters() {
+    const collectedObjs = state.collectedEvidence.map((id) => DATA.evidence[id]).filter(Boolean);
+    const filtersEl = document.getElementById("evidence-filters");
+    if (!filtersEl) return;
+
+    filtersEl.innerHTML = EVIDENCE_CATEGORIES.map((c) => {
+      const count =
+        c.id === "all"
+          ? collectedObjs.length
+          : collectedObjs.filter((ev) => ev.category === c.id).length;
+      const isEmpty = c.id !== "all" && count === 0;
+      return `
+        <button class="filter-chip ${state.evidenceFilter === c.id ? "active" : ""} ${isEmpty ? "empty" : ""}" data-f="${c.id}" data-cat="${c.id}" type="button">
+          <span>${c.icon} ${escapeHtml(c.label)}</span>
+          <span class="chip-count">${count}</span>
+        </button>
+      `;
+    }).join("");
+
+    filtersEl.querySelectorAll("[data-f]").forEach((b) => {
+      b.addEventListener("click", () => {
+        SFX.pinKey();
+        state.evidenceFilter = b.dataset.f;
+        renderEvidenceFilters();
+        renderEvidenceGrid();
+      });
+    });
+  }
+
+  function renderEvidenceGrid() {
+    const gridEl = document.getElementById("evidence-grid");
+    if (!gridEl) return;
+
+    const q = evidenceSearchQuery.trim().toLowerCase();
     const filtered = state.collectedEvidence
       .map((id) => DATA.evidence[id])
-      .filter((ev) => state.evidenceFilter === "all" || ev.category === state.evidenceFilter);
+      .filter(Boolean)
+      .filter((ev) => state.evidenceFilter === "all" || ev.category === state.evidenceFilter)
+      .filter((ev) => {
+        if (!q) return true;
+        const num = getEvidenceNumber(ev.id);
+        const hay = `${num} ${ev.title} ${ev.short} ${ev.summary} ${ev.detail} ${ev.categoryLabel}`.toLowerCase();
+        return hay.includes(q);
+      });
 
-    document.getElementById("evidence-grid").innerHTML = filtered
-      .map(
-        (ev) => `
-        <article class="evidence-card">
-          <div class="evidence-card-top">
-            <span class="evidence-cat">${escapeHtml(ev.categoryLabel)}</span>
-            <span>${ev.icon}</span>
-          </div>
-          <h4>${escapeHtml(ev.title)}</h4>
-          <p>${escapeHtml(ev.detail)}</p>
-        </article>
-      `
-      )
+    if (!filtered.length) {
+      gridEl.innerHTML = `
+        <div class="ev-empty-state">
+          <div class="ev-empty-ico">🗂️</div>
+          <h4>За цим фільтром доказів поки немає</h4>
+          <p>${
+            q
+              ? `Нічого не знайдено за запитом «${escapeHtml(evidenceSearchQuery.trim())}».`
+              : "У цьому розділі ти ще не зафіксувала жодного доказу — досліди відповідні локації справи."
+          }</p>
+          <button id="ev-reset-filter-btn" class="btn btn-secondary btn-sm" type="button">Показати всі знайдені (${state.collectedEvidence.length})</button>
+        </div>
+      `;
+      const resetBtn = document.getElementById("ev-reset-filter-btn");
+      if (resetBtn) {
+        resetBtn.addEventListener("click", () => {
+          state.evidenceFilter = "all";
+          evidenceSearchQuery = "";
+          renderEvidenceSection();
+        });
+      }
+      return;
+    }
+
+    gridEl.innerHTML = filtered
+      .map((ev) => {
+        const num = getEvidenceNumber(ev.id);
+        const status = getEvidenceMetaStatus(ev.id);
+        const matchInDetailOnly =
+          Boolean(q) &&
+          !`${num} ${ev.title} ${ev.summary}`.toLowerCase().includes(q) &&
+          ev.detail.toLowerCase().includes(q);
+        const isExpanded = expandedEvidenceIds.has(ev.id) || matchInDetailOnly;
+
+        const statusPills = [];
+        if (status.isNew) statusPills.push(`<span class="ev-status-pill pill-new">✨ Новий</span>`);
+        if (status.isLinkedOnBoard) statusPills.push(`<span class="ev-status-pill pill-board" title="З’єднано червоною ниткою на Дошці">🧵 На дошці</span>`);
+        if (status.brokenBy.length) {
+          statusPills.push(
+            `<span class="ev-status-pill pill-hit" title="Зламав захист на допиті">💥 ${escapeHtml(status.brokenBy.join(", "))}</span>`
+          );
+        }
+
+        return `
+          <article class="evidence-card ${status.isNew ? "is-new" : ""} ${isExpanded ? "is-expanded" : ""}" data-cat="${ev.category}" data-ev-id="${ev.id}">
+            <button class="ev-preview-trigger" data-open-ev="${ev.id}" type="button" title="Натисни, щоб оглянути оригінал у збільшенні">
+              ${getEvidencePreviewHtml(ev)}
+              <span class="ev-preview-zoom-hint">🔍 Оригінал</span>
+            </button>
+
+            <div class="ev-card-body">
+              <div class="ev-meta-row">
+                <div class="ev-meta-left">
+                  <span class="ev-code">№ ${num}</span>
+                  <span class="ev-cat-pill" data-cat="${ev.category}">${getCategoryIcon(ev.category)} ${escapeHtml(ev.categoryLabel)}</span>
+                </div>
+                ${statusPills.length ? `<div class="ev-status-row">${statusPills.join("")}</div>` : ""}
+              </div>
+
+              <h4 class="ev-title">${escapeHtml(ev.title)}</h4>
+              <p class="ev-summary">${escapeHtml(ev.summary)}</p>
+
+              <div class="ev-detail-box ${isExpanded ? "open" : ""}">
+                <div class="ev-detail-label">ПОВНИЙ ПРОТОКОЛ</div>
+                <p class="ev-detail-text">${escapeHtml(ev.detail)}</p>
+              </div>
+            </div>
+
+            <div class="ev-card-footer">
+              <button class="ev-btn-toggle" data-toggle-ev="${ev.id}" type="button" aria-expanded="${isExpanded}">
+                ${isExpanded ? "▴ Згорнути" : "▾ Детальніше"}
+              </button>
+              <button class="ev-btn-inspect" data-open-ev="${ev.id}" type="button">
+                🔍 Оглянути оригінал
+              </button>
+            </div>
+          </article>
+        `;
+      })
       .join("");
+
+    gridEl.querySelectorAll("[data-open-ev]").forEach((btn) => {
+      btn.addEventListener("click", () => openEvidenceLightbox(btn.dataset.openEv));
+    });
+
+    gridEl.querySelectorAll("[data-toggle-ev]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.toggleEv;
+        SFX.pinKey();
+        markEvidenceSeen(id);
+        const card = btn.closest(".evidence-card");
+        const box = card && card.querySelector(".ev-detail-box");
+        const currentlyOpen = Boolean(card && card.classList.contains("is-expanded"));
+        const nowOpen = !currentlyOpen;
+        if (nowOpen) {
+          expandedEvidenceIds.add(id);
+        } else {
+          expandedEvidenceIds.delete(id);
+          if (evidenceExpandAll) {
+            evidenceExpandAll = false;
+            updateEvidenceToolbarDynamic();
+          }
+        }
+        if (card) card.classList.toggle("is-expanded", nowOpen);
+        if (box) box.classList.toggle("open", nowOpen);
+        btn.setAttribute("aria-expanded", String(nowOpen));
+        btn.textContent = nowOpen ? "▴ Згорнути" : "▾ Детальніше";
+      });
+    });
+  }
+
+  function renderEvidenceSection() {
+    ensureEvidenceToolbar();
+    renderEvidenceFilters();
+    renderEvidenceGrid();
+  }
+
+  function renderNotebook() {
+    // 1. Докази
+    renderEvidenceSection();
 
     // 2. Дошка з червоними нитками
     if (state.activeSubtab === "board") {
@@ -2297,9 +3436,12 @@
           `;
         }
         return `
-          <button class="board-card ${isSel ? "selected" : ""} ${isLinked ? "linked" : ""}" data-node="${node.id}" type="button">
+          <button class="board-card ${isSel ? "selected" : ""} ${isLinked ? "linked" : ""}" data-node="${node.id}" data-cat="${ev.category}" type="button">
             <span class="board-pin" data-pin="${node.id}"></span>
-            <div class="board-card-ico">${ev.icon}</div>
+            <div class="board-card-top">
+              <span class="board-card-ico">${ev.icon}</span>
+              <span class="board-card-num">№ ${getEvidenceNumber(node.id)}</span>
+            </div>
             <div class="board-card-title">${escapeHtml(ev.short)}</div>
             <div class="board-card-sub">${escapeHtml(ev.categoryLabel)}</div>
           </button>
@@ -2737,19 +3879,23 @@
     if (state.activeTab === "phone" && !state.phonePasscodeUnlocked) {
       return {
         title: "Як розблокувати резервний iPhone?",
-        text: "Коли детектив бере в руки чужий телефон із 4-значним кодом, перше, що варто перевірити — анкетні дані власниці. Відкрий «Поліцейський рапорт № 404/11» у Блокноті (або в розділі «Камери → Додаткові файли») і зверни увагу на дату народження Соломії (формат ДДММ)."
+        text: "Зазирни у «🛏️ Спальню» квартири № 404: за книжками на полиці лишився стікер Соломії з підказкою щодо коду від резервного iPhone, а точну дату народження знайдеш у її закордонному паспорті в тумбочці або в «Поліцейському рапорті № 404/11» (формат ДДММ)."
       };
     }
-    if (state.inspectedZones.length < DATA.apartmentHotspots.length) {
+    const allZones = getAllApartmentHotspots();
+    if (state.inspectedZones.length < allZones.length) {
+      const unfinished = getApartmentRooms()
+        .filter((r) => r.hotspots.some((z) => !state.inspectedZones.includes(z.id)))
+        .map((r) => `${r.icon} ${r.name}`);
       return {
-        title: "Оглянь квартиру № 404 до кінця",
-        text: `Ти оглянула ${state.inspectedZones.length} із ${DATA.apartmentHotspots.length} зон у квартирі. Зазирни на кожну підсвічену точку — особливо біля дивана, столу й передпокою.`
+        title: "Оглянь усі кімнати квартири № 404",
+        text: `Ти оглянула ${state.inspectedZones.length} із ${allZones.length} точок у квартирі. Неперевірені місця ще є в кімнатах: ${unfinished.join(", ")}. Якщо застрягнеш — скористайся кнопкою «🔦 Ліхтарик» у потрібній кімнаті.`
       };
     }
     if (!state.phonePasscodeUnlocked) {
       return {
         title: "Розблокуй резервний iPhone Соломії",
-        text: "Перейди у вкладку «Телефон». Щоб підібрати 4-значний код допуску, перевір анкетні дані Соломії у «Поліцейському рапорті № 404/11» (Блокнот → Докази) — зверни увагу на день і місяць народження (ДДММ)."
+        text: "Перейди у вкладку «Телефон». Згадай стікер зі схованки за книжками у спальні: код допуску — день і місяць народження Соломії (ДДММ), які є в її закордонному паспорті та «Поліцейському рапорті № 404/11»."
       };
     }
     if (!hasEvidence("ev_chat_marko") || !hasEvidence("ev_chat_olena_sms") || !hasEvidence("ev_chat_daryna")) {
@@ -2821,7 +3967,7 @@
     if (state.boardLinksFound.length < DATA.board.links.length) {
       return {
         title: "З’єднай червоні нитки на Дошці зв’язків!",
-        text: `Усі головні докази вже зібрано! Зайди в «Дошка і Фінал → 🧵 Дошка зв’язків» (${state.boardLinksFound.length}/5) і поєднай парні факти, щоб закріпити повну картину перед вердиктом.`
+        text: `Усі головні докази вже зібрано! Зайди в «Дошка і Фінал → 🧵 Дошка зв’язків» (${state.boardLinksFound.length}/${DATA.board.links.length}) і поєднай парні факти, щоб закріпити повну картину перед вердиктом.`
       };
     }
     return {
@@ -2861,6 +4007,10 @@
     lockStep = "notifications";
     pendingLockApp = null;
     selectedBoardNode = null;
+    evidenceSearchQuery = "";
+    evidenceExpandAll = false;
+    expandedEvidenceIds.clear();
+    presentModalFilter = "all";
     saveState();
     updateCounters();
     document.getElementById("case-timer").textContent = "00:00";

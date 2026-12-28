@@ -25,7 +25,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="style.css?v=24" />
+  <link rel="stylesheet" href="style.css?v=26" />
 </head>
 <body>
   <div class="bg-atmosphere" aria-hidden="true"></div>
@@ -185,7 +185,7 @@
 
       <div class="topbar-actions">
         <button id="evidence-pill-btn" class="pill-btn" type="button" title="Перейти до зібраних доказів">
-          🔎 <span id="evidence-count">2</span><span class="muted"> / <span id="evidence-total">21</span></span>
+          🔎 <span id="evidence-count">2</span><span class="muted"> / <span id="evidence-total">26</span></span>
         </button>
         <button id="hint-btn" class="icon-btn" type="button" title="Отримати м’яку підказку без спойлерів">
           💡 <span class="hide-sm">Підказка</span>
@@ -212,22 +212,25 @@
           </div>
           <div class="zone-counter-bar">
             <div class="zone-counter">
-              Знайдено зачіпок: <strong id="zones-found-count">0 / 6</strong>
+              Оглянуто в квартирі: <strong id="zones-found-count">0 / 16</strong>
             </div>
-            <button id="flashlight-btn" class="btn btn-secondary btn-sm" type="button" title="Коротко підблиснути неперевірені місця на 2 секунди">
+            <button id="flashlight-btn" class="btn btn-secondary btn-sm" type="button" title="Коротко підблиснути неперевірені місця в цій кімнаті на 2 секунди">
               🔦 Ліхтарик
             </button>
           </div>
         </div>
 
+        <div id="room-nav-bar" class="room-nav-bar" role="tablist" aria-label="Кімнати квартири № 404"></div>
+
         <div class="apartment-layout">
           <div class="scene-stage">
             <div class="scene-image-wrap" id="apartment-scene-wrap">
-              <img src="assets/apartment-scene.jpg" alt="Інтер’єр квартири № 404 вночі" class="scene-img" />
+              <img id="apartment-scene-img" src="assets/apartment-scene.jpg" alt="Інтер’єр квартири № 404 вночі" class="scene-img" />
+              <div id="scene-room-hud" class="scene-room-hud" aria-hidden="true"></div>
               <div id="hotspots-layer" class="hotspots-layer"></div>
             </div>
             <div id="scene-feedback" class="scene-feedback" aria-live="polite"></div>
-            <div id="zone-quick-bar" class="zone-quick-bar" aria-label="Знайдені зони квартири"></div>
+            <div id="zone-quick-bar" class="zone-quick-bar" aria-label="Знайдені зони кімнати"></div>
           </div>
 
           <aside id="zone-inspector" class="inspector-card">
@@ -416,13 +419,14 @@
 
         <div class="subtab-bar" role="tablist">
           <button class="subtab-btn active" data-subtab="evidence" type="button">🔎 Докази</button>
-          <button class="subtab-btn" data-subtab="board" type="button">🧵 Дошка зв’язків <span id="board-sub-badge" class="sub-pill">0/5</span></button>
+          <button class="subtab-btn" data-subtab="board" type="button">🧵 Дошка зв’язків <span id="board-sub-badge" class="sub-pill">0/8</span></button>
           <button class="subtab-btn" data-subtab="timeline" type="button">🕒 Хронологія ночі</button>
           <button class="subtab-btn" data-subtab="memo" type="button">📝 Мої нотатки</button>
           <button class="subtab-btn accent" data-subtab="verdict" type="button">⚖️ Фінальний вердикт</button>
         </div>
 
         <div id="subtab-evidence" class="subtab-panel active">
+          <div id="evidence-toolbar" class="evidence-toolbar"></div>
           <div class="filter-chips" id="evidence-filters"></div>
           <div id="evidence-grid" class="evidence-grid"></div>
         </div>
@@ -480,6 +484,7 @@
         </div>
         <button id="close-present-modal" class="close-btn" type="button" aria-label="Закрити">✕</button>
       </div>
+      <div id="present-filters" class="filter-chips present-filters"></div>
       <div id="present-evidence-list" class="present-grid"></div>
     </div>
   </div>
@@ -536,7 +541,7 @@
   <!-- СПОВІЩЕННЯ ПРО НОВИЙ ДОКАЗ (TOAST) -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script src="data.js?v=24"></script>
-  <script src="app.js?v=24"></script>
+  <script src="data.js?v=26"></script>
+  <script src="app.js?v=26"></script>
 </body>
 </html>
