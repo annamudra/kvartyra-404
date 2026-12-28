@@ -3172,15 +3172,28 @@ button {
   background: #121826;
   border: 1px solid var(--border-strong);
   border-radius: 20px;
-  padding: 22px;
+  padding: 0 22px 22px;
   box-shadow: var(--shadow);
 }
 
 .modal-sm { max-width: 480px; }
-.modal-lg { max-width: 780px; }
-.modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
-.modal-head h3 { font-family: var(--font-serif); font-size: 1.35rem; }
-.close-btn { width: 34px; height: 34px; border-radius: 9px; background: rgba(255, 255, 255, 0.08); font-size: 1rem; }
+.modal-lg { max-width: 780px; padding-top: 22px; }
+.modal-head {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: #121826;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 0 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.modal-head h3 { font-family: var(--font-serif); font-size: 1.32rem; }
+.modal-sub { font-size: 0.8rem; color: var(--text-muted); margin-top: 3px; }
+.close-btn { width: 34px; height: 34px; border-radius: 9px; background: rgba(255, 255, 255, 0.08); font-size: 1rem; flex-shrink: 0; }
 .close-btn:hover { background: rgba(255, 255, 255, 0.16); }
 
 /* Lightbox */
@@ -3245,17 +3258,30 @@ button {
 .present-item {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   text-align: left;
   padding: 12px;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid var(--border-strong);
   transition: all 0.16s ease;
 }
 .present-item:hover { border-color: var(--crimson); background: var(--crimson-soft); }
+.present-item.is-shown { opacity: 0.62; border-color: var(--border); }
+.present-item.is-hit { opacity: 0.72; border-color: rgba(62, 207, 142, 0.45); background: rgba(62, 207, 142, 0.06); }
+.present-item-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+.present-tag {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  padding: 2px 6px;
+  border-radius: 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.present-tag.shown { background: rgba(255, 255, 255, 0.09); color: var(--text-muted); }
+.present-tag.hit { background: var(--green-soft); color: #7ee8b7; }
 .present-item strong { font-size: 0.86rem; }
-.present-item small { font-size: 0.74rem; color: var(--text-muted); }
+.present-item small { font-size: 0.74rem; color: var(--text-muted); line-height: 1.38; }
 
 .hint-body p { margin-bottom: 12px; color: var(--text-muted); }
 .hint-callout { padding: 14px; border-radius: 12px; background: var(--amber-soft); border: 1px solid rgba(230, 170, 62, 0.4); color: #fce2ab; margin-bottom: 14px; }

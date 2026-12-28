@@ -27,6 +27,7 @@
       activeSuspect: "marko",
       askedQuestions: {},
       brokenConfrontations: {},
+      presentedTo: {},
       dialogueHistory: {
         marko: [{ kind: "suspect", speaker: DATA.suspects.marko.name, text: DATA.suspects.marko.intro }],
         olena: [{ kind: "suspect", speaker: DATA.suspects.olena.name, text: DATA.suspects.olena.intro }],
@@ -1686,14 +1687,31 @@
     const modal = document.getElementById("present-modal");
     const list = document.getElementById("present-evidence-list");
     const suspect = DATA.suspects[state.activeSuspect];
-    document.getElementById("present-modal-title").textContent = `Пред’явити доказ: ${suspect.name}`;
+    const totalEv = Object.keys(DATA.evidence).length;
+    const shownList = (state.presentedTo && state.presentedTo[suspect.id]) || [];
+
+    document.getElementById("present-modal-title").innerHTML =
+      `Пред’явити доказ: ${escapeHtml(suspect.name)}<div class="modal-sub">Лише твої вже знайдені докази (${state.collectedEvidence.length} із ${totalEv})</div>`;
 
     list.innerHTML = state.collectedEvidence
       .map((id) => {
         const ev = DATA.evidence[id];
+        const hitConfront = suspect.confrontations.find(
+          (c) => state.brokenConfrontations[c.id] && c.evidenceIds.includes(id)
+        );
+        const alreadyShown = shownList.includes(id);
+        const cls = hitConfront ? "is-hit" : alreadyShown ? "is-shown" : "";
+        const tag = hitConfront
+          ? `<span class="present-tag hit">✓ Спрацювало</span>`
+          : alreadyShown
+          ? `<span class="present-tag shown">Вже показувала</span>`
+          : "";
         return `
-          <button class="present-item" data-ev="${ev.id}" type="button">
-            <strong>${ev.icon} ${escapeHtml(ev.short)}</strong>
+          <button class="present-item ${cls}" data-ev="${ev.id}" type="button">
+            <div class="present-item-head">
+              <strong>${ev.icon} ${escapeHtml(ev.short)}</strong>
+              ${tag}
+            </div>
             <small>${escapeHtml(ev.summary)}</small>
           </button>
         `;
@@ -1712,6 +1730,11 @@
 
   function presentEvidenceToSuspect(suspect, evidenceId) {
     const ev = DATA.evidence[evidenceId];
+    if (!state.presentedTo) state.presentedTo = {};
+    if (!state.presentedTo[suspect.id]) state.presentedTo[suspect.id] = [];
+    if (!state.presentedTo[suspect.id].includes(evidenceId)) {
+      state.presentedTo[suspect.id].push(evidenceId);
+    }
     const match = suspect.confrontations.find((c) => c.evidenceIds.includes(evidenceId));
 
     state.dialogueHistory[suspect.id].push({
