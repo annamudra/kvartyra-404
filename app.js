@@ -9,12 +9,15 @@
   function defaultState() {
     return {
       started: false,
-      activeTab: "apartment",
+      activeTab: "map",
       activeSubtab: "evidence",
       evidenceFilter: "all",
       collectedEvidence: ["ev_box_note", "ev_police_report"],
       unseenEvidence: [],
       activeRoom: "living",
+      detectiveLocation: "office",
+      visitedLocations: ["office"],
+      mapAutoEnter: true,
       inspectedZones: [],
       selectedZone: null,
       phonePasscodeUnlocked: false,
@@ -28,7 +31,11 @@
       compareMode: false,
       compareLeft: "cam_2140",
       compareRight: "cam_2214",
-      activeSuspect: "marko",
+      activeSuspect: "olena",
+      discoveredSuspects: ["olena"],
+      newlyDiscoveredSuspects: [],
+      openedChats: [],
+      markoAddressKnown: false,
       questionsCollapsed: false,
       askedQuestions: {},
       brokenConfrontations: {},
@@ -42,12 +49,41 @@
       boardLinksFound: [],
       verdictDraft: {},
       playerNotes: "",
+      triggeredEvents: [],
+      pendingStoryEvents: [],
+      triggeredEventMeta: {},
+      discoveredEventsEver: [],
       solvedTrueEnding: false,
       unlockedEndings: [],
       elapsedSeconds: 0,
       hintsUsed: 0,
       sfxEnabled: true
     };
+  }
+
+  const EVIDENCE_DISCOVERS_SUSPECTS = {
+    ev_chat_daryna: [{ id: "daryna", reason: "листування в iPhone" }],
+    ev_vault_1910: [
+      { id: "daryna", reason: "нотатка «Східний: Особисте»" },
+      { id: "roman", reason: "нотатка про керівника СБ «Атлант-Буд»" }
+    ],
+    ev_torn_note: [{ id: "roman", reason: "записка-погроза від «Атлант-Буд»" }],
+    ev_parking_log: [{ id: "roman", reason: "пропуск СБ (Кривоніс) у паркінгу" }],
+    ev_chat_marko: [{ id: "marko", reason: "листування в iPhone" }],
+    ev_smart_speaker: [{ id: "marko", reason: "пристрій Marko-iPhone у Wi-Fi кв. 404" }],
+    ev_vault_4827: [{ id: "marko", reason: "обліковий запис m.dorosh_sys у нотатці" }],
+    ev_dvr_log: [{ id: "marko", reason: "сервісний логін фірми Марка Дороша" }],
+    ev_traffic_cam: [{ id: "marko", reason: "маршрут седана на Осокорки" }]
+  };
+
+  function getDefaultDiscoveredSuspects() {
+    if (!DATA.cityMap || !Array.isArray(DATA.cityMap.locations)) {
+      return ["olena"];
+    }
+    const defaults = DATA.cityMap.locations
+      .filter((loc) => loc.type === "suspect" && loc.discoveredByDefault && loc.suspectId)
+      .map((loc) => loc.suspectId);
+    return defaults.length ? defaults : ["olena"];
   }
 
   let state = loadState();
@@ -66,6 +102,9 @@
   let evidenceExpandAll = false;
   let expandedEvidenceIds = new Set();
   let presentModalFilter = "all";
+  let selectedMapLocation = null;
+  let selectedOfficeItem = "office_phone";
+  let mapTravelAnim = null;
 
   const EVIDENCE_ORDER = Object.keys(DATA.evidence);
   const EVIDENCE_CATEGORIES = [
@@ -95,6 +134,66 @@
       const merged = Object.assign(defaultState(), parsed);
       if (!Array.isArray(merged.unlockedEndings)) merged.unlockedEndings = [];
       if (!Array.isArray(merged.unseenEvidence)) merged.unseenEvidence = [];
+      if (!Array.isArray(merged.triggeredEvents)) merged.triggeredEvents = [];
+      if (!Array.isArray(merged.pendingStoryEvents)) merged.pendingStoryEvents = [];
+      if (!merged.triggeredEventMeta || typeof merged.triggeredEventMeta !== "object") {
+        merged.triggeredEventMeta = {};
+      }
+      if (!Array.isArray(merged.discoveredEventsEver)) merged.discoveredEventsEver = [];
+      merged.triggeredEvents.forEach((evId) => {
+        if (!merged.discoveredEventsEver.includes(evId)) merged.discoveredEventsEver.push(evId);
+      });
+      if (!Array.isArray(merged.visitedLocations) || !merged.visitedLocations.length) {
+        merged.visitedLocations = ["office"];
+      } else {
+        merged.visitedLocations = merged.visitedLocations.map((id) => (id === "phone" ? "office" : id));
+      }
+      if (!Array.isArray(merged.openedChats)) merged.openedChats = [];
+      if (!Array.isArray(merged.newlyDiscoveredSuspects)) merged.newlyDiscoveredSuspects = [];
+
+      const defaults = getDefaultDiscoveredSuspects();
+      if (Array.isArray(parsed.discoveredSuspects) && parsed.discoveredSuspects.length > 0) {
+        merged.discoveredSuspects = parsed.discoveredSuspects.filter((id) => Boolean(DATA.suspects[id]));
+        defaults.forEach((id) => {
+          if (!merged.discoveredSuspects.includes(id)) merged.discoveredSuspects.unshift(id);
+        });
+      } else {
+        // Міграція старого збереження: відкриваємо тих, про кого гравець уже дізнався
+        const inferred = new Set(defaults);
+        (merged.collectedEvidence || []).forEach((evId) => {
+          const entries = EVIDENCE_DISCOVERS_SUSPECTS[evId];
+          if (entries) entries.forEach((item) => inferred.add(item.id));
+        });
+        if (merged.phonePasscodeUnlocked) inferred.add("daryna");
+        Object.values(DATA.suspects).forEach((s) => {
+          const talked = (merged.dialogueHistory?.[s.id]?.length || 0) > 1;
+          const presented = (merged.presentedTo?.[s.id]?.length || 0) > 0;
+          const broken = s.confrontations.some((c) => merged.brokenConfrontations?.[c.id]);
+          const visited = (merged.visitedLocations || []).includes(s.id);
+          if (talked || presented || broken || visited) inferred.add(s.id);
+        });
+        merged.discoveredSuspects = Array.from(inferred);
+      }
+
+      merged.newlyDiscoveredSuspects = merged.newlyDiscoveredSuspects.filter((id) =>
+        merged.discoveredSuspects.includes(id)
+      );
+      if ((merged.collectedEvidence || []).includes("ev_chat_marko") || merged.openedChats.includes("chat_marko")) {
+        merged.markoAddressKnown = true;
+      }
+      if (!merged.discoveredSuspects.includes(merged.activeSuspect)) {
+        merged.activeSuspect = merged.discoveredSuspects[0] || "olena";
+      }
+      if (merged.detectiveLocation === "phone") merged.detectiveLocation = "office";
+      if (merged.detectiveLocation === "surveillance") merged.detectiveLocation = "apt_404";
+      if (
+        !merged.detectiveLocation ||
+        !DATA.cityMap?.nodes?.[merged.detectiveLocation] ||
+        (DATA.suspects[merged.detectiveLocation] && !merged.discoveredSuspects.includes(merged.detectiveLocation))
+      ) {
+        merged.detectiveLocation = "office";
+      }
+      if (typeof merged.mapAutoEnter !== "boolean") merged.mapAutoEnter = true;
       if (merged.solvedTrueEnding && !merged.unlockedEndings.includes("true_ending")) {
         merged.unlockedEndings.push("true_ending");
       }
@@ -196,8 +295,22 @@
       playTone(392, 0.11, "triangle", 0.07, 0);
       playTone(523.25, 0.2, "sine", 0.08, 0.07);
     },
+    mapDepart() {
+      playTone(135, 0.14, "triangle", 0.055, 0);
+      playTone(185, 0.18, "sine", 0.05, 0.08);
+    },
+    mapArrive() {
+      playTone(493.88, 0.12, "triangle", 0.06, 0);
+      playTone(659.25, 0.22, "sine", 0.075, 0.08);
+    },
     verdictSuccess() {
       [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, 0.28, "sine", 0.08, i * 0.1));
+    },
+    twistAlert() {
+      playTone(329.63, 0.14, "triangle", 0.09, 0);
+      playTone(466.16, 0.18, "sawtooth", 0.07, 0.11);
+      playTone(311.13, 0.32, "triangle", 0.09, 0.24);
+      if (navigator.vibrate) { try { navigator.vibrate([35, 45, 60]); } catch {} }
     }
   };
 
@@ -274,6 +387,66 @@
     if (di) di.classList.remove("playing");
   }
 
+  // ---------- ВІДКРИТТЯ ФІГУРАНТІВ (КАРТА Й ДОПИТИ) ----------
+  function isSuspectDiscovered(suspectId) {
+    return Array.isArray(state.discoveredSuspects) && state.discoveredSuspects.includes(suspectId);
+  }
+
+  function getDiscoveredSuspects() {
+    return Object.values(DATA.suspects).filter((s) => isSuspectDiscovered(s.id));
+  }
+
+  function getUndiscoveredSuspects() {
+    return Object.values(DATA.suspects).filter((s) => !isSuspectDiscovered(s.id));
+  }
+
+  function discoverSuspect(suspectId, reason = "", silent = false) {
+    if (!suspectId || !DATA.suspects[suspectId]) return false;
+    if (!Array.isArray(state.discoveredSuspects)) {
+      state.discoveredSuspects = getDefaultDiscoveredSuspects();
+    }
+    if (state.discoveredSuspects.includes(suspectId)) return false;
+
+    state.discoveredSuspects.push(suspectId);
+    if (!Array.isArray(state.newlyDiscoveredSuspects)) state.newlyDiscoveredSuspects = [];
+    if (!state.newlyDiscoveredSuspects.includes(suspectId)) {
+      state.newlyDiscoveredSuspects.push(suspectId);
+    }
+    saveState();
+    updateCounters();
+
+    if (!silent) {
+      const s = DATA.suspects[suspectId];
+      const loc = getMapLocationById(suspectId);
+      const subtitle = reason
+        ? `${s.name} (${loc ? loc.district : s.role}) — ${reason}`
+        : `${s.name} · ${loc ? loc.district : s.role}`;
+      SFX.mapArrive();
+      showToast("🗺️ НОВА ЛЮДИНА НА КАРТІ", subtitle, "interrogation");
+    }
+
+    if (state.activeTab === "map") renderCityMap();
+    if (state.activeTab === "interrogations") renderInterrogations(false);
+    return true;
+  }
+
+  function markSuspectSeen(suspectId) {
+    if (!suspectId || !Array.isArray(state.newlyDiscoveredSuspects)) return;
+    if (!state.newlyDiscoveredSuspects.includes(suspectId)) return;
+    state.newlyDiscoveredSuspects = state.newlyDiscoveredSuspects.filter((id) => id !== suspectId);
+    saveState();
+    updateCounters();
+  }
+
+  function syncEvidenceSuspectDiscoveries(evId, silent = false) {
+    if (evId === "ev_chat_marko") {
+      state.markoAddressKnown = true;
+    }
+    const entries = EVIDENCE_DISCOVERS_SUSPECTS[evId];
+    if (!entries) return;
+    entries.forEach((item) => discoverSuspect(item.id, item.reason, silent));
+  }
+
   // ---------- ДОКАЗИ ТА TOAST ----------
   function collectEvidence(id, silent = false) {
     if (!id || !DATA.evidence[id] || hasEvidence(id)) return false;
@@ -288,6 +461,7 @@
       const ev = DATA.evidence[id];
       showToast(`ДОКАЗ № ${getEvidenceNumber(id)} · У БЛОКНОТІ`, `${ev.icon} ${ev.title}`, ev.category);
     }
+    syncEvidenceSuspectDiscoveries(id, false);
     return true;
   }
 
@@ -328,16 +502,203 @@
     modal.classList.remove("hidden");
   }
 
+  // ---------- ЖИВІ ПОВОРОТИ СПРАВИ (НАСЛІДКИ РІШЕНЬ НА ДОПИТАХ) ----------
+  function getStoryEventsList() {
+    return Array.isArray(DATA.storyEvents) ? DATA.storyEvents : [];
+  }
+
+  function getStoryEventById(id) {
+    return getStoryEventsList().find((e) => e.id === id) || null;
+  }
+
+  function hasStoryEvent(id) {
+    return Array.isArray(state.triggeredEvents) && state.triggeredEvents.includes(id);
+  }
+
+  function getActiveStoryEvents() {
+    const ids = Array.isArray(state.triggeredEvents) ? state.triggeredEvents : [];
+    return ids.map((id) => getStoryEventById(id)).filter(Boolean);
+  }
+
+  function getStoryEventMessage(ev, evidenceId) {
+    if (!ev) return "";
+    if (ev.messageByEvidence && evidenceId && ev.messageByEvidence[evidenceId]) {
+      return ev.messageByEvidence[evidenceId];
+    }
+    if (ev.messageBeforeBreak) {
+      for (const [bId, altMsg] of Object.entries(ev.messageBeforeBreak)) {
+        if (!state.brokenConfrontations[bId]) return altMsg;
+      }
+    }
+    return ev.message;
+  }
+
+  function getEffectiveMapOverride(locId) {
+    const active = getActiveStoryEvents();
+    let result = null;
+    active.forEach((ev) => {
+      if (ev.mapEffects && ev.mapEffects[locId]) {
+        result = Object.assign({}, result || {}, ev.mapEffects[locId], {
+          eventId: ev.id,
+          icon: ev.icon
+        });
+      }
+    });
+    return result;
+  }
+
+  function getSuspectEventStatuses(suspectId) {
+    return getActiveStoryEvents()
+      .filter((ev) => ev.suspectStatus && ev.suspectStatus[suspectId])
+      .map((ev) => ({
+        id: ev.id,
+        icon: ev.icon,
+        tone: ev.tone || "amber",
+        text: ev.suspectStatus[suspectId]
+      }));
+  }
+
+  function getInvestigationStyle(eventsList) {
+    const list = Array.isArray(eventsList) ? eventsList : getActiveStoryEvents();
+    const ids = new Set(list.map((e) => e.id));
+    const total = getStoryEventsList().length;
+    if (list.length === 0) {
+      return { label: "Тиха операція", icon: "🛡️", detail: "без єдиного витоку", tone: "success" };
+    }
+    if (total > 0 && list.length >= total) {
+      return { label: "Повний шторм", icon: "⚡", detail: `усі ${total} повороти справи`, tone: "amber" };
+    }
+    if (ids.has("ev_twist_marko_spooked")) {
+      return { label: "На межі зриву", icon: "🚨", detail: "нічне перехоплення перед мостом", tone: "danger" };
+    }
+    if (ids.has("ev_twist_olena_scoop")) {
+      return { label: "Гучний резонанс", icon: "📰", detail: "розкриття під тиском преси", tone: "amber" };
+    }
+    if (ids.has("ev_twist_daryna_exposed")) {
+      return { label: "Ризикована гра", icon: "⚠️", detail: "ціною витоку інформації", tone: "danger" };
+    }
+    return { label: "Польова розвідка", icon: "📸", detail: "з ризикованою допомогою Дарини", tone: "amber" };
+  }
+
+  function queueStoryEventIfMatched(suspect, evidenceId) {
+    if (!suspect || !evidenceId) return null;
+    const ev = getStoryEventsList().find(
+      (item) => item.suspectId === suspect.id && Array.isArray(item.evidenceIds) && item.evidenceIds.includes(evidenceId)
+    );
+    if (!ev) return null;
+    if (!Array.isArray(state.triggeredEvents)) state.triggeredEvents = [];
+    if (!Array.isArray(state.pendingStoryEvents)) state.pendingStoryEvents = [];
+    if (state.triggeredEvents.includes(ev.id)) return null;
+    if (state.pendingStoryEvents.some((p) => p.id === ev.id)) return null;
+
+    state.pendingStoryEvents.push({ id: ev.id, evidenceId });
+    return ev;
+  }
+
+  function refreshActiveView() {
+    if (state.activeTab === "apartment") renderApartment();
+    if (state.activeTab === "map") renderCityMap();
+    if (state.activeTab === "phone") renderPhone();
+    if (state.activeTab === "surveillance") renderSurveillance();
+    if (state.activeTab === "interrogations") renderInterrogations(false);
+    if (state.activeTab === "notebook") renderNotebook();
+  }
+
+  function openStoryEventModal(ev, evidenceId = null, isReplay = false) {
+    if (!ev) return;
+    const modal = document.getElementById("story-event-modal");
+    const box = document.getElementById("story-event-content");
+    if (!modal || !box) return;
+
+    const msgText = getStoryEventMessage(ev, evidenceId);
+    const totalEvents = getStoryEventsList().length;
+    const countNow = (state.triggeredEvents || []).length;
+
+    box.innerHTML = `
+      <div class="story-event-top">
+        <span class="story-event-badge ${ev.tone || "amber"}">${ev.icon} ${escapeHtml(ev.badge)}</span>
+        <span class="story-event-counter">Поворот ${countNow} / ${totalEvents}</span>
+      </div>
+      <div class="story-event-sender-row">
+        <img src="${ev.portrait}" alt="${escapeHtml(ev.sender)}" class="story-event-avatar" />
+        <div>
+          <div class="story-event-sender">${escapeHtml(ev.sender)}</div>
+          <h3 id="story-event-title" class="story-event-title">${escapeHtml(ev.title)}</h3>
+        </div>
+      </div>
+      <div class="story-event-msg">${escapeHtml(msgText)}</div>
+      <div class="story-event-impact">
+        <strong>Що змінилося в справі:</strong>
+        <span>${escapeHtml(ev.consequenceSummary)}</span>
+      </div>
+      <div class="story-event-actions">
+        <button id="close-story-event-btn" class="btn btn-primary" type="button">
+          ${isReplay ? "Закрити запис" : "Зрозуміло · Продовжити розслідування"}
+        </button>
+      </div>
+    `;
+
+    modal.classList.remove("hidden");
+
+    const closeBtn = document.getElementById("close-story-event-btn");
+    if (closeBtn) {
+      closeBtn.addEventListener("click", () => {
+        SFX.pinKey();
+        modal.classList.add("hidden");
+        refreshActiveView();
+        if (!isReplay && state.pendingStoryEvents && state.pendingStoryEvents.length > 0) {
+          setTimeout(() => flushPendingStoryEvents(), 160);
+        }
+      });
+    }
+  }
+
+  function flushPendingStoryEvents() {
+    if (!Array.isArray(state.pendingStoryEvents) || state.pendingStoryEvents.length === 0) {
+      return false;
+    }
+    const modal = document.getElementById("story-event-modal");
+    if (modal && !modal.classList.contains("hidden")) return false;
+
+    const next = state.pendingStoryEvents.shift();
+    const ev = getStoryEventById(next.id);
+    if (!ev) {
+      saveState();
+      return flushPendingStoryEvents();
+    }
+
+    if (!Array.isArray(state.triggeredEvents)) state.triggeredEvents = [];
+    if (!state.triggeredEvents.includes(ev.id)) {
+      state.triggeredEvents.push(ev.id);
+    }
+    if (!state.triggeredEventMeta || typeof state.triggeredEventMeta !== "object") {
+      state.triggeredEventMeta = {};
+    }
+    state.triggeredEventMeta[ev.id] = { evidenceId: next.evidenceId || null };
+    if (!Array.isArray(state.discoveredEventsEver)) state.discoveredEventsEver = [];
+    if (!state.discoveredEventsEver.includes(ev.id)) {
+      state.discoveredEventsEver.push(ev.id);
+    }
+
+    saveState();
+    updateCounters();
+    refreshActiveView();
+    SFX.twistAlert();
+    openStoryEventModal(ev, next.evidenceId || null, false);
+    return true;
+  }
+
   // ---------- ДОСТУПНІСТЬ ПЕРЕХРЕСНИХ ПИТАНЬ (NEW) ----------
   function isQuestionUnlocked(q) {
     if (q.requiresBreak && !state.brokenConfrontations[q.requiresBreak]) return false;
+    if (q.requiresEvent && !hasStoryEvent(q.requiresEvent)) return false;
     if (q.requiresEvidence && !q.requiresEvidence.every((id) => hasEvidence(id))) return false;
     if (q.requiresAnyEvidence && !q.requiresAnyEvidence.some((id) => hasEvidence(id))) return false;
     return true;
   }
 
   function isCrossQuestion(q) {
-    return Boolean(q.requiresBreak || q.requiresEvidence || q.requiresAnyEvidence);
+    return Boolean(q.requiresBreak || q.requiresEvent || q.requiresEvidence || q.requiresAnyEvidence);
   }
 
   function getNewQuestionCountForSuspect(suspect) {
@@ -349,22 +710,38 @@
   // ---------- ПЕРЕМИКАННЯ ВКЛАДОК ТА ЛІЧИЛЬНИКИ ----------
   function switchTab(tabId) {
     stopVoicePlayback();
+    if (tabId !== "map") cancelMapTravel(true);
     state.activeTab = tabId;
+    if (tabId === "apartment") syncDetectiveLocation("apt_404", false);
+    if (tabId === "office" || tabId === "phone") syncDetectiveLocation("office", false);
+    if (tabId === "surveillance") {
+      if (!Array.isArray(state.visitedLocations)) state.visitedLocations = [];
+      if (!state.visitedLocations.includes("surveillance")) {
+        state.visitedLocations.push("surveillance");
+      }
+    }
     saveState();
 
     document.querySelectorAll(".tab-panel").forEach((p) => {
       p.classList.toggle("active", p.id === `tab-${tabId}`);
     });
+    const navHighlightTab = ["apartment", "office", "phone", "surveillance"].includes(tabId) ? "map" : tabId;
     document.querySelectorAll(".nav-tab, .mobile-tab").forEach((b) => {
-      b.classList.toggle("active", b.dataset.tab === tabId);
+      b.classList.toggle("active", b.dataset.tab === navHighlightTab);
     });
 
     if (tabId === "apartment") renderApartment();
+    if (tabId === "office") renderOffice();
+    if (tabId === "map") renderCityMap();
     if (tabId === "phone") renderPhone();
     if (tabId === "surveillance") renderSurveillance();
     if (tabId === "interrogations") renderInterrogations();
     if (tabId === "notebook") renderNotebook();
     window.scrollTo({ top: 0, behavior: "instant" });
+
+    if (tabId !== "interrogations") {
+      flushPendingStoryEvents();
+    }
   }
 
   function switchSubtab(subId) {
@@ -378,6 +755,9 @@
       p.classList.toggle("active", p.id === `subtab-${subId}`);
     });
     renderNotebook();
+    if (subId === "verdict") {
+      flushPendingStoryEvents();
+    }
   }
 
   function getApartmentRooms() {
@@ -444,15 +824,41 @@
       hasEvidence("ev_gallery_clues") &&
       hasEvidence("ev_vault_1910") &&
       hasEvidence("ev_vault_4827");
-    document.getElementById("phone-badge").classList.toggle("hidden", phoneDone);
+    const phoneBadge = document.getElementById("phone-badge");
+    if (phoneBadge) phoneBadge.classList.toggle("hidden", phoneDone);
 
-    const totalNewQs = Object.values(DATA.suspects).reduce(
+    const discoveredList = getDiscoveredSuspects();
+    const newlyList = (state.newlyDiscoveredSuspects || []).filter((id) => isSuspectDiscovered(id));
+    const totalNewQs = discoveredList.reduce(
       (acc, s) => acc + getNewQuestionCountForSuspect(s),
       0
     );
+    const totalInterrogationAlerts = discoveredList.reduce((acc, s) => {
+      const nq = getNewQuestionCountForSuspect(s);
+      const isNew = newlyList.includes(s.id);
+      return acc + (nq > 0 ? nq : isNew ? 1 : 0);
+    }, 0);
     const intBadge = document.getElementById("interrogations-badge");
-    intBadge.textContent = String(totalNewQs);
-    intBadge.classList.toggle("hidden", totalNewQs === 0);
+    if (intBadge) {
+      intBadge.textContent = String(totalInterrogationAlerts);
+      intBadge.classList.toggle("hidden", totalInterrogationAlerts === 0);
+    }
+
+    const mapBadge = document.getElementById("map-badge");
+    if (mapBadge) {
+      if (newlyList.length > 0) {
+        mapBadge.textContent = `+${newlyList.length}`;
+        mapBadge.classList.remove("hidden");
+      } else if (totalNewQs > 0) {
+        mapBadge.textContent = String(totalNewQs);
+        mapBadge.classList.remove("hidden");
+      } else if (!phoneDone) {
+        mapBadge.textContent = "!";
+        mapBadge.classList.remove("hidden");
+      } else {
+        mapBadge.classList.add("hidden");
+      }
+    }
 
     const boardBadge = document.getElementById("board-sub-badge");
     if (boardBadge) {
@@ -476,44 +882,21 @@
     renderApartment(true);
   }
 
+  function stepRoom(delta) {
+    const rooms = getApartmentRooms();
+    const curIdx = rooms.findIndex((r) => r.id === state.activeRoom);
+    const nextIdx = ((curIdx < 0 ? 0 : curIdx) + delta + rooms.length) % rooms.length;
+    switchRoom(rooms[nextIdx].id);
+  }
+
   function renderApartment(animateRoom = false) {
     const rooms = getApartmentRooms();
     const room = getCurrentRoom();
     const roomIdx = rooms.findIndex((r) => r.id === room.id);
+    const prevRoom = rooms[(roomIdx - 1 + rooms.length) % rooms.length];
+    const nextRoom = rooms[(roomIdx + 1) % rooms.length];
 
-    // 1. Панель перемикання кімнат
-    const navBar = document.getElementById("room-nav-bar");
-    if (navBar) {
-      navBar.innerHTML = rooms
-        .map((r) => {
-          const foundCount = r.hotspots.filter((z) => state.inspectedZones.includes(z.id)).length;
-          const totalCount = r.hotspots.length;
-          const isDone = foundCount >= totalCount;
-          const isActive = r.id === room.id;
-          return `
-            <button
-              class="room-tab${isActive ? " active" : ""}${isDone ? " done" : ""}"
-              data-room="${r.id}"
-              type="button"
-              role="tab"
-              aria-selected="${isActive ? "true" : "false"}"
-            >
-              <span class="room-tab-main">
-                <span class="room-tab-ico">${r.icon}</span>
-                <span class="room-tab-name">${escapeHtml(r.name)}</span>
-              </span>
-              <span class="room-tab-count">${isDone ? "✓" : `${foundCount}/${totalCount}`}</span>
-            </button>
-          `;
-        })
-        .join("");
-
-      navBar.querySelectorAll("[data-room]").forEach((btn) => {
-        btn.addEventListener("click", () => switchRoom(btn.dataset.room));
-      });
-    }
-
-    // 2. Фото кімнати та HUD-штамп
+    // 1. Фото кімнати та HUD-штамп із крапками прогресу
     const sceneImg = document.getElementById("apartment-scene-img");
     if (sceneImg) {
       if (sceneImg.getAttribute("src") !== room.image) {
@@ -529,10 +912,48 @@
 
     const roomHud = document.getElementById("scene-room-hud");
     if (roomHud) {
+      const dotsHtml = rooms
+        .map((r) => {
+          const isDone = r.hotspots.every((z) => state.inspectedZones.includes(z.id));
+          const isActive = r.id === room.id;
+          return `<span class="scene-room-dot${isDone ? " done" : ""}${isActive ? " active" : ""}"></span>`;
+        })
+        .join("");
       roomHud.innerHTML = `
         <span class="scene-room-pill">${room.icon} КВ. 404 · ${escapeHtml(room.fullName)}</span>
-        <span class="scene-room-pill">КІМНАТА ${roomIdx + 1} / ${rooms.length}</span>
+        <span class="scene-room-pill"><span class="scene-room-dots">${dotsHtml}</span>${roomIdx + 1} / ${rooms.length}</span>
       `;
+    }
+
+    // 2. Стрілочки переходу між кімнатами прямо на фото
+    const navArrows = document.getElementById("scene-nav-arrows");
+    if (navArrows) {
+      const prevFound = prevRoom.hotspots.filter((z) => state.inspectedZones.includes(z.id)).length;
+      const prevDone = prevFound >= prevRoom.hotspots.length;
+      const nextFound = nextRoom.hotspots.filter((z) => state.inspectedZones.includes(z.id)).length;
+      const nextDone = nextFound >= nextRoom.hotspots.length;
+
+      navArrows.innerHTML = `
+        <button class="scene-arrow-btn prev" id="room-arrow-prev" type="button" title="Перейти в кімнату: ${escapeHtml(prevRoom.fullName)}">
+          <span class="scene-arrow-chevron" aria-hidden="true">←</span>
+          <span>${prevRoom.icon} ${escapeHtml(prevRoom.name)}</span>
+          <span class="scene-arrow-status${prevDone ? " done" : ""}">${prevDone ? "✓" : `${prevFound}/${prevRoom.hotspots.length}`}</span>
+        </button>
+        <button class="scene-arrow-btn next" id="room-arrow-next" type="button" title="Перейти в кімнату: ${escapeHtml(nextRoom.fullName)}">
+          <span class="scene-arrow-status${nextDone ? " done" : ""}">${nextDone ? "✓" : `${nextFound}/${nextRoom.hotspots.length}`}</span>
+          <span>${nextRoom.icon} ${escapeHtml(nextRoom.name)}</span>
+          <span class="scene-arrow-chevron" aria-hidden="true">→</span>
+        </button>
+      `;
+
+      navArrows.querySelector("#room-arrow-prev").addEventListener("click", (e) => {
+        e.stopPropagation();
+        switchRoom(prevRoom.id);
+      });
+      navArrows.querySelector("#room-arrow-next").addEventListener("click", (e) => {
+        e.stopPropagation();
+        switchRoom(nextRoom.id);
+      });
     }
 
     // 3. Маркери й панель зон поточної кімнати
@@ -603,7 +1024,7 @@
           <div class="placeholder-icon">${room.icon}</div>
           <h3>${escapeHtml(room.introTitle || `Оглянь: ${room.fullName}`)}</h3>
           <p>${escapeHtml(room.introText || "Натискай прямо на предмети інтер’єру на фото, щоб знайти зачіпки та деталі.")}</p>
-          <div class="mini-tip">У цій кімнаті знайдено <strong>${roomFoundCount} із ${room.hotspots.length}</strong> точок. Перемикай кімнати на панелі вище, а якщо застрягнеш — скористайся кнопкою «🔦 Ліхтарик».</div>
+          <div class="mini-tip">У цій кімнаті знайдено <strong>${roomFoundCount} із ${room.hotspots.length}</strong> точок. Переходь між кімнатами стрілочками на фото (або клавішами ← / →), а якщо застрягнеш — скористайся «🔦 Ліхтариком».</div>
         </div>
       `;
       return;
@@ -621,10 +1042,7 @@
       roomAllFound && nextUnfinishedRoom
         ? `
           <div class="room-complete-banner">
-            <span>✓ У кімнаті «${escapeHtml(room.name)}» усе оглянуто</span>
-            <button id="go-next-room-btn" class="btn btn-secondary btn-sm" type="button">
-              ${nextUnfinishedRoom.icon} Далі: ${escapeHtml(nextUnfinishedRoom.name)} →
-            </button>
+            <span>✓ У кімнаті «${escapeHtml(room.name)}» усе оглянуто — переходь стрілочками на фото до інших кімнат</span>
           </div>
         `
         : "";
@@ -645,11 +1063,6 @@
     inspector.querySelector("#zone-artifact-zoom").addEventListener("click", () => {
       openLightboxHtml(zone.artifactHtml, zone.label);
     });
-
-    const nextRoomBtn = inspector.querySelector("#go-next-room-btn");
-    if (nextRoomBtn && nextUnfinishedRoom) {
-      nextRoomBtn.addEventListener("click", () => switchRoom(nextUnfinishedRoom.id));
-    }
   }
 
   function handleSceneClick(e) {
@@ -731,6 +1144,1120 @@
     saveState();
     updateCounters();
     renderApartment();
+  }
+
+  // ==========================================================================
+  // ВКЛАДКА 1Б: НІЧНА ІНТЕРАКТИВНА КАРТА КИЄВА (ПЕРЕМІЩЕННЯ ТА ДОПИТИ)
+  // ==========================================================================
+  function getVisibleMapLocations() {
+    if (!DATA.cityMap || !Array.isArray(DATA.cityMap.locations)) return [];
+    return DATA.cityMap.locations.filter((loc) => {
+      if (loc.requiresEvidence && !hasEvidence(loc.requiresEvidence)) return false;
+      if (loc.type === "suspect" && loc.suspectId && !isSuspectDiscovered(loc.suspectId)) {
+        return false;
+      }
+      return true;
+    });
+  }
+
+  function getEffectiveMapAddress(loc) {
+    if (!loc) return "";
+    const twistOv = getEffectiveMapOverride(loc.id);
+    if (twistOv && twistOv.address) return twistOv.address;
+    if (loc.addressAfterEvidence) {
+      for (const [evId, altAddr] of Object.entries(loc.addressAfterEvidence)) {
+        if (hasEvidence(evId)) return altAddr;
+      }
+    }
+    if (
+      loc.id === "marko" &&
+      (state.markoAddressKnown || (state.openedChats || []).includes("chat_marko"))
+    ) {
+      return (loc.addressAfterEvidence && loc.addressAfterEvidence.ev_chat_marko) || loc.address;
+    }
+    return loc.address;
+  }
+
+  function getMapLocationById(locId) {
+    if (!DATA.cityMap || !Array.isArray(DATA.cityMap.locations)) return null;
+    return DATA.cityMap.locations.find((loc) => loc.id === locId) || null;
+  }
+
+  function syncDetectiveLocation(locId, persist = true) {
+    if (!getMapLocationById(locId)) return;
+    state.detectiveLocation = locId;
+    if (!Array.isArray(state.visitedLocations)) state.visitedLocations = [];
+    if (!state.visitedLocations.includes(locId)) {
+      state.visitedLocations.push(locId);
+    }
+    if (persist) saveState();
+  }
+
+  function findMapRoute(fromId, toId) {
+    const cfg = DATA.cityMap;
+    const nodes = (cfg && cfg.nodes) || {};
+    const edges = (cfg && cfg.edges) || [];
+    if (!nodes[fromId] || !nodes[toId]) {
+      return { pathIds: [], points: [], totalKm: 0, totalMin: 0, mode: "" };
+    }
+    if (fromId === toId) {
+      return {
+        pathIds: [fromId],
+        points: [nodes[fromId]],
+        totalKm: 0,
+        totalMin: 0,
+        mode: "на місці"
+      };
+    }
+
+    const adj = {};
+    Object.keys(nodes).forEach((k) => { adj[k] = []; });
+    edges.forEach((e) => {
+      if (!adj[e.from] || !adj[e.to]) return;
+      adj[e.from].push({ to: e.to, km: e.km, min: e.min, mode: e.mode || "" });
+      adj[e.to].push({ to: e.from, km: e.km, min: e.min, mode: e.mode || "" });
+    });
+
+    const dist = {};
+    const prev = {};
+    const prevEdge = {};
+    const unvisited = new Set(Object.keys(nodes));
+    Object.keys(nodes).forEach((k) => { dist[k] = Infinity; });
+    dist[fromId] = 0;
+
+    while (unvisited.size) {
+      let current = null;
+      let best = Infinity;
+      unvisited.forEach((k) => {
+        if (dist[k] < best) {
+          best = dist[k];
+          current = k;
+        }
+      });
+      if (!current || current === toId || best === Infinity) break;
+      unvisited.delete(current);
+
+      adj[current].forEach((edge) => {
+        if (!unvisited.has(edge.to)) return;
+        const alt = dist[current] + edge.km;
+        if (alt < dist[edge.to]) {
+          dist[edge.to] = alt;
+          prev[edge.to] = current;
+          prevEdge[edge.to] = edge;
+        }
+      });
+    }
+
+    if (dist[toId] === Infinity) {
+      return {
+        pathIds: [fromId, toId],
+        points: [nodes[fromId], nodes[toId]],
+        totalKm: 5,
+        totalMin: 10,
+        mode: "авто"
+      };
+    }
+
+    const pathIds = [];
+    let totalKm = 0;
+    let totalMin = 0;
+    let customMode = "";
+    let step = toId;
+    let hops = 0;
+    while (step) {
+      pathIds.unshift(step);
+      if (prevEdge[step]) {
+        totalKm += prevEdge[step].km;
+        totalMin += prevEdge[step].min;
+        if (prevEdge[step].mode) customMode = prevEdge[step].mode;
+        hops += 1;
+      }
+      step = prev[step];
+    }
+
+    const points = pathIds.map((id) => nodes[id]);
+    const mode = hops === 1 && customMode ? customMode : "нічне авто";
+    return { pathIds, points, totalKm, totalMin, mode };
+  }
+
+  function buildSmoothSvgPath(points) {
+    if (!points || points.length < 2) return "";
+    if (points.length === 2) {
+      return `M ${points[0].x} ${points[0].y} L ${points[1].x} ${points[1].y}`;
+    }
+    let d = `M ${points[0].x} ${points[0].y}`;
+    for (let i = 1; i < points.length - 1; i++) {
+      const pPrev = points[i - 1];
+      const pCur = points[i];
+      const pNext = points[i + 1];
+
+      const v1x = pCur.x - pPrev.x;
+      const v1y = pCur.y - pPrev.y;
+      const v2x = pNext.x - pCur.x;
+      const v2y = pNext.y - pCur.y;
+      const len1 = Math.hypot(v1x, v1y) || 1;
+      const len2 = Math.hypot(v2x, v2y) || 1;
+      const pull = Math.min(22, len1 * 0.28, len2 * 0.28);
+
+      const inX = (pCur.x - (v1x / len1) * pull).toFixed(1);
+      const inY = (pCur.y - (v1y / len1) * pull).toFixed(1);
+      const outX = (pCur.x + (v2x / len2) * pull).toFixed(1);
+      const outY = (pCur.y + (v2y / len2) * pull).toFixed(1);
+
+      d += ` L ${inX} ${inY} Q ${pCur.x} ${pCur.y} ${outX} ${outY}`;
+    }
+    const last = points[points.length - 1];
+    d += ` L ${last.x} ${last.y}`;
+    return d;
+  }
+
+  function getMapLocationDesc(loc) {
+    const ov = getEffectiveMapOverride(loc.id);
+    if (ov && ov.desc) return ov.desc;
+    if (loc.descAfterEvidence) {
+      for (const [evId, altDesc] of Object.entries(loc.descAfterEvidence)) {
+        if (hasEvidence(evId)) return altDesc;
+      }
+    }
+    return loc.desc;
+  }
+
+  function positionDetectiveMarker(x, y, headingDeg = null, traveling = false) {
+    const marker = document.getElementById("map-detective-marker");
+    if (!marker || !DATA.cityMap) return;
+    marker.style.left = `${(x / DATA.cityMap.width) * 100}%`;
+    marker.style.top = `${(y / DATA.cityMap.height) * 100}%`;
+    marker.classList.toggle("traveling", traveling);
+    marker.classList.toggle("resting", !traveling);
+    if (headingDeg !== null) {
+      marker.style.setProperty("--heading", `${headingDeg.toFixed(1)}deg`);
+    }
+  }
+
+  function cancelMapTravel(silent = false) {
+    if (!mapTravelAnim) return;
+    if (mapTravelAnim.rafId) cancelAnimationFrame(mapTravelAnim.rafId);
+    if (mapTravelAnim.finishTimeout) clearTimeout(mapTravelAnim.finishTimeout);
+    mapTravelAnim = null;
+    const hud = document.getElementById("map-travel-hud");
+    if (hud) hud.classList.add("hidden");
+    if (!silent && state.activeTab === "map") {
+      const curNode = DATA.cityMap.nodes[state.detectiveLocation] || DATA.cityMap.nodes.apt_404;
+      positionDetectiveMarker(curNode.x, curNode.y, null, false);
+    }
+  }
+
+  function drawMapPreviewRoute(targetId) {
+    if (mapTravelAnim) return;
+    const layer = document.getElementById("map-route-layer");
+    if (!layer) return;
+    const targetLoc = getMapLocationById(targetId);
+    if (!targetId || targetId === state.detectiveLocation || (targetLoc && targetLoc.instantOpen)) {
+      layer.innerHTML = "";
+      return;
+    }
+    const route = findMapRoute(state.detectiveLocation, targetId);
+    const d = buildSmoothSvgPath(route.points);
+    layer.innerHTML = d ? `<path d="${d}" class="map-route-preview"></path>` : "";
+  }
+
+  function renderMapClueTracks() {
+    const layer = document.getElementById("map-clue-tracks");
+    if (!layer) return;
+    let svg = "";
+
+    if (hasEvidence("ev_olena_alibi")) {
+      const alibiRoute = findMapRoute("olena", "poi_okko");
+      const d = buildSmoothSvgPath(alibiRoute.points);
+      if (d) {
+        svg += `<path d="${d}" class="map-clue-track-blue"></path>`;
+      }
+    }
+
+    if (hasEvidence("ev_traffic_cam")) {
+      const sedanIds = ["apt_404", "hub_lukianivka", "marko", "hub_naberezhna", "hub_bridge_w", "hub_bridge_e", "poi_osokorky"];
+      const sedanPts = sedanIds.map((id) => DATA.cityMap.nodes[id]).filter(Boolean);
+      const d = buildSmoothSvgPath(sedanPts);
+      if (d) {
+        svg += `<path d="${d}" class="map-clue-track-crimson"></path>`;
+        svg += `<text x="688" y="476" text-anchor="middle" class="map-road-tag" style="fill:#ff9a9a;font-weight:700;">22:44</text>`;
+      }
+    }
+
+    layer.innerHTML = svg;
+  }
+
+  function getPhoneCluesProgress() {
+    const ids = [
+      "ev_chat_marko",
+      "ev_chat_olena_sms",
+      "ev_chat_daryna",
+      "ev_smart_speaker",
+      "ev_gallery_clues",
+      "ev_vault_1910",
+      "ev_vault_4827"
+    ];
+    return { found: ids.filter(hasEvidence).length, total: ids.length };
+  }
+
+  function getSurveillanceCluesProgress() {
+    const ids = ["ev_cctv_impostor", "ev_cctv_fake", "ev_parking_log"];
+    return { found: ids.filter(hasEvidence).length, total: ids.length };
+  }
+
+  function isEnterableMapLocation(loc) {
+    return Boolean(loc && ["apartment", "office", "phone", "surveillance", "suspect"].includes(loc.type));
+  }
+
+  function enterMapLocation(locId) {
+    const loc = getMapLocationById(locId);
+    if (!loc) return;
+    if (loc.instantOpen) {
+      if (!Array.isArray(state.visitedLocations)) state.visitedLocations = [];
+      if (!state.visitedLocations.includes(locId)) state.visitedLocations.push(locId);
+      saveState();
+    } else {
+      syncDetectiveLocation(locId, true);
+    }
+
+    if (loc.type === "apartment") {
+      switchTab("apartment");
+      return;
+    }
+    if (loc.type === "office") {
+      switchTab("office");
+      return;
+    }
+    if (loc.type === "phone") {
+      switchTab("phone");
+      return;
+    }
+    if (loc.type === "surveillance") {
+      switchTab("surveillance");
+      return;
+    }
+    if (loc.type === "suspect" && loc.suspectId) {
+      if (!isSuspectDiscovered(loc.suspectId)) return;
+      markSuspectSeen(loc.suspectId);
+      state.activeSuspect = loc.suspectId;
+      saveState();
+      switchTab("interrogations");
+      return;
+    }
+    if (loc.type === "clue_poi") {
+      if (loc.id === "poi_okko" && loc.evidenceId) {
+        openEvidenceLightbox(loc.evidenceId);
+      } else if (loc.id === "poi_osokorky") {
+        switchTab("notebook");
+        switchSubtab("verdict");
+      }
+    }
+  }
+
+  function travelToMapLocation(targetId, forceEnter = false) {
+    const targetLoc = getMapLocationById(targetId);
+    if (!targetLoc) return;
+
+    cancelMapTravel(true);
+    selectedMapLocation = targetId;
+
+    if (state.detectiveLocation === targetId) {
+      renderCityMap();
+      if (forceEnter || isEnterableMapLocation(targetLoc)) {
+        enterMapLocation(targetId);
+      }
+      return;
+    }
+
+    const fromLoc = getMapLocationById(state.detectiveLocation) || getMapLocationById("office");
+    const route = findMapRoute(state.detectiveLocation, targetId);
+    const d = buildSmoothSvgPath(route.points);
+
+    renderCityMapInspector(targetId);
+    renderCityMapRoster();
+    document.querySelectorAll(".map-pin").forEach((el) => {
+      el.classList.toggle("selected", el.dataset.loc === targetId);
+    });
+
+    const routeLayer = document.getElementById("map-route-layer");
+    const hud = document.getElementById("map-travel-hud");
+    const hudText = document.getElementById("map-travel-text");
+    const hudBar = document.getElementById("map-travel-bar");
+
+    if (!routeLayer || !d) {
+      syncDetectiveLocation(targetId, true);
+      if (forceEnter || state.mapAutoEnter) enterMapLocation(targetId);
+      else renderCityMap();
+      return;
+    }
+
+    routeLayer.innerHTML = `
+      <path d="${d}" class="map-route-active-bg"></path>
+      <path id="active-travel-path" d="${d}" class="map-route-active"></path>
+    `;
+
+    const pathEl = document.getElementById("active-travel-path");
+    const totalLen = pathEl ? pathEl.getTotalLength() : 200;
+    if (pathEl) {
+      pathEl.style.strokeDasharray = `${totalLen} ${totalLen}`;
+      pathEl.style.strokeDashoffset = `${totalLen}`;
+    }
+
+    const isWalk = route.mode && route.mode.startsWith("пішки");
+    const transportIcon = isWalk ? "🚶" : "🚗";
+    const etaStr = isWalk ? "~1 хв пішки" : `${route.totalKm.toFixed(1)} км · ~${route.totalMin} хв`;
+    const skipBtn = document.getElementById("map-skip-travel-btn");
+    if (skipBtn) skipBtn.classList.remove("hidden");
+    if (hud && hudText && hudBar) {
+      hudText.textContent = `${transportIcon} ${fromLoc.shortTitle} → ${targetLoc.shortTitle} (${etaStr})`;
+      hudBar.style.width = "0%";
+      hud.classList.remove("hidden");
+    }
+
+    SFX.mapDepart();
+
+    const duration = Math.max(760, Math.min(1650, totalLen * 2.4));
+    const startTime = performance.now();
+
+    const completeArrival = (instant = false) => {
+      if (mapTravelAnim && mapTravelAnim.rafId) cancelAnimationFrame(mapTravelAnim.rafId);
+      if (mapTravelAnim && mapTravelAnim.finishTimeout) clearTimeout(mapTravelAnim.finishTimeout);
+      mapTravelAnim = null;
+
+      syncDetectiveLocation(targetId, true);
+      if (targetLoc.type === "suspect" && targetLoc.suspectId) {
+        markSuspectSeen(targetLoc.suspectId);
+      }
+      positionDetectiveMarker(targetLoc.x, targetLoc.y, null, false);
+      if (pathEl) pathEl.style.strokeDashoffset = "0";
+      if (hudBar) hudBar.style.width = "100%";
+      if (hudText) hudText.textContent = `✓ Прибули: ${targetLoc.title}`;
+      if (skipBtn) skipBtn.classList.add("hidden");
+
+      SFX.mapArrive();
+
+      const shouldAutoEnter = (forceEnter || state.mapAutoEnter) && isEnterableMapLocation(targetLoc);
+
+      if (instant) {
+        if (hud) hud.classList.add("hidden");
+        if (shouldAutoEnter) {
+          enterMapLocation(targetId);
+        } else {
+          renderCityMap();
+        }
+        return;
+      }
+
+      renderCityMapPins();
+      renderCityMapInspector(targetId);
+      renderCityMapRoster();
+      const currentLabel = document.getElementById("map-current-label");
+      if (currentLabel) currentLabel.textContent = `Зараз: ${targetLoc.shortTitle}`;
+
+      const pinEl = document.querySelector(`.map-pin[data-loc="${targetId}"]`);
+      if (pinEl) pinEl.classList.add("arriving");
+
+      const delay = shouldAutoEnter ? 420 : 880;
+      const finishTimeout = setTimeout(() => {
+        if (hud) hud.classList.add("hidden");
+        if (routeLayer) routeLayer.innerHTML = "";
+        mapTravelAnim = null;
+        if (shouldAutoEnter && state.activeTab === "map") {
+          enterMapLocation(targetId);
+        } else if (state.activeTab === "map") {
+          renderCityMap();
+        }
+      }, delay);
+
+      mapTravelAnim = { rafId: null, finishTimeout, completeFn: () => completeArrival(true), targetId };
+    };
+
+    const tick = (now) => {
+      const raw = Math.min(1, (now - startTime) / duration);
+      const eased = raw < 0.5 ? 4 * raw * raw * raw : 1 - Math.pow(-2 * raw + 2, 3) / 2;
+
+      if (pathEl) {
+        const curDist = totalLen * eased;
+        const pt = pathEl.getPointAtLength(curDist);
+        const ptAhead = pathEl.getPointAtLength(Math.min(totalLen, curDist + 6));
+        const angle = (Math.atan2(ptAhead.y - pt.y, ptAhead.x - pt.x) * 180) / Math.PI;
+        positionDetectiveMarker(pt.x, pt.y, angle, true);
+        pathEl.style.strokeDashoffset = `${Math.max(0, totalLen * (1 - eased))}`;
+      }
+      if (hudBar) hudBar.style.width = `${Math.round(eased * 100)}%`;
+
+      if (raw < 1) {
+        if (mapTravelAnim) mapTravelAnim.rafId = requestAnimationFrame(tick);
+      } else {
+        completeArrival(false);
+      }
+    };
+
+    mapTravelAnim = {
+      rafId: requestAnimationFrame(tick),
+      finishTimeout: null,
+      completeFn: () => completeArrival(true),
+      targetId
+    };
+  }
+
+  function renderCityMapPins() {
+    const pinsLayer = document.getElementById("map-pins-layer");
+    if (!pinsLayer || !DATA.cityMap) return;
+
+    const visible = getVisibleMapLocations();
+    const activeId = selectedMapLocation || state.detectiveLocation;
+    const W = DATA.cityMap.width;
+    const H = DATA.cityMap.height;
+
+    pinsLayer.innerHTML = visible
+      .map((loc) => {
+        const isHere = state.detectiveLocation === loc.id;
+        const isSelected = activeId === loc.id;
+        let extraClass = `type-${loc.type}`;
+        let badgesHtml = "";
+
+        if (loc.type === "suspect" && loc.suspectId && DATA.suspects[loc.suspectId]) {
+          const s = DATA.suspects[loc.suspectId];
+          const broken = s.confrontations.filter((c) => state.brokenConfrontations[c.id]).length;
+          const pct = Math.round((broken / s.confrontations.length) * 100);
+          const newQs = getNewQuestionCountForSuspect(s);
+          const isNewPerson = (state.newlyDiscoveredSuspects || []).includes(loc.suspectId);
+          const twistOv = getEffectiveMapOverride(loc.id);
+          if (pct >= 100) {
+            extraClass += " pressure-cracked";
+            badgesHtml += `<span class="map-pin-badge cracked-badge" title="Усі суперечності викрито">✓</span>`;
+          } else if (pct > 0) {
+            extraClass += " pressure-tense";
+          }
+          if (isNewPerson) {
+            extraClass += " newly-discovered";
+          }
+          if (twistOv) {
+            extraClass += " has-twist";
+            badgesHtml += `<span class="map-pin-badge twist-badge ${twistOv.badgeTone || "amber"}" title="${escapeHtml(twistOv.badge)}">${twistOv.icon || "⚡"}</span>`;
+          }
+          if (newQs > 0) {
+            badgesHtml += `<span class="map-pin-badge">NEW ${newQs}</span>`;
+          } else if (isNewPerson) {
+            badgesHtml += `<span class="map-pin-badge new-person-badge">НОВИЙ</span>`;
+          }
+        }
+
+        if (loc.type === "office" || loc.type === "phone") {
+          const pProg = getPhoneCluesProgress();
+          if (pProg.found < pProg.total) {
+            badgesHtml += `<span class="map-pin-badge alert-badge" title="У твоєму офісі лежить резервний iPhone із нерозкритими зачіпками">!</span>`;
+          } else {
+            badgesHtml += `<span class="map-pin-badge cracked-badge" title="Усі докази в телефоні зібрано">✓</span>`;
+          }
+        }
+
+        if (loc.type === "surveillance") {
+          const sProg = getSurveillanceCluesProgress();
+          if (sProg.found >= sProg.total) {
+            badgesHtml += `<span class="map-pin-badge cracked-badge" title="Камери й паркінг перевірено">✓</span>`;
+          }
+        }
+
+        if (loc.id === "poi_okko") extraClass += " poi-alibi";
+        if (loc.tagPos === "top") extraClass += " tag-top";
+        if (isHere) {
+          extraClass += " is-here";
+          badgesHtml += `<span class="map-pin-badge here-badge">ТУТ</span>`;
+        }
+        if (isSelected) extraClass += " selected";
+
+        if (loc.compactPin) {
+          const sProg = getSurveillanceCluesProgress();
+          const done = sProg.found >= sProg.total;
+          const statusChip = isHere
+            ? `<span class="map-pin-mini-status here">ТУТ</span>`
+            : done
+              ? `<span class="map-pin-mini-status done">✓</span>`
+              : `<span class="map-pin-mini-status">${sProg.found}/${sProg.total}</span>`;
+          return `
+            <button
+              class="map-pin is-compact-chip ${extraClass}"
+              data-loc="${loc.id}"
+              type="button"
+              style="left:${(loc.x / W) * 100}%; top:${(loc.y / H) * 100}%;"
+              aria-label="${escapeHtml(loc.title)} — ${escapeHtml(loc.district)}"
+            >
+              <span class="map-pin-mini-chip">
+                <span class="map-pin-mini-ico">${loc.icon}</span>
+                <span class="pin-tag-full">${escapeHtml(loc.shortTitle)}</span>
+                <span class="pin-tag-compact">${escapeHtml(loc.mobileTitle || loc.shortTitle)}</span>
+                ${statusChip}
+              </span>
+            </button>
+          `;
+        }
+
+        let orbInner = `<img src="${loc.image}" alt="${escapeHtml(loc.title)}" />`;
+        if (loc.type === "clue_poi") {
+          orbInner = `<span>${loc.icon}</span>`;
+        } else if (loc.type === "phone") {
+          orbInner = `<span class="map-pin-icon-inner">📱</span>`;
+        }
+
+        return `
+          <button
+            class="map-pin ${extraClass}"
+            data-loc="${loc.id}"
+            type="button"
+            style="left:${(loc.x / W) * 100}%; top:${(loc.y / H) * 100}%;"
+            aria-label="${escapeHtml(loc.title)} — ${escapeHtml(loc.district)}"
+          >
+            <span class="map-pin-orb">
+              ${orbInner}
+              ${badgesHtml}
+            </span>
+            <span class="map-pin-tag">
+              <span class="pin-tag-full">${escapeHtml(loc.shortTitle)}</span>
+              <span class="pin-tag-compact">${escapeHtml(loc.mobileTitle || loc.shortTitle)}</span>
+            </span>
+          </button>
+        `;
+      })
+      .join("");
+
+    pinsLayer.querySelectorAll(".map-pin").forEach((btn) => {
+      const locId = btn.dataset.loc;
+      btn.addEventListener("mouseenter", () => {
+        if (!mapTravelAnim) drawMapPreviewRoute(locId);
+      });
+      btn.addEventListener("mouseleave", () => {
+        if (!mapTravelAnim) drawMapPreviewRoute(selectedMapLocation);
+      });
+      btn.addEventListener("click", () => {
+        const loc = getMapLocationById(locId);
+        if (!loc) return;
+        if (loc.instantOpen) {
+          SFX.pinKey();
+          enterMapLocation(locId);
+          return;
+        }
+        if (state.detectiveLocation === locId) {
+          selectedMapLocation = locId;
+          if (isEnterableMapLocation(loc)) {
+            SFX.pinKey();
+            enterMapLocation(locId);
+          } else {
+            SFX.pinKey();
+            renderCityMap();
+          }
+        } else {
+          travelToMapLocation(locId, false);
+        }
+      });
+    });
+  }
+
+  function renderCityMapInspector(locId) {
+    const box = document.getElementById("map-inspector");
+    if (!box) return;
+    const loc = getMapLocationById(locId) || getMapLocationById(state.detectiveLocation) || getVisibleMapLocations()[0];
+    if (!loc) return;
+
+    const isHere = state.detectiveLocation === loc.id;
+    const route = findMapRoute(state.detectiveLocation, loc.id);
+    const desc = getMapLocationDesc(loc);
+    const twistOv = getEffectiveMapOverride(loc.id);
+    const effectiveAddress = getEffectiveMapAddress(loc);
+
+    const isWalk = route.mode && route.mode.startsWith("пішки");
+    let rightChip = isHere
+      ? `<span class="map-chip amber">📍 ТИ ЗАРАЗ ТУТ</span>`
+      : `<span class="map-chip">${isWalk ? "🚶 1 хв" : `🚗 ~${route.totalMin} хв`}</span>`;
+    if (twistOv && twistOv.badge) {
+      rightChip = `<span class="map-chip ${twistOv.badgeTone === "danger" ? "crimson" : "amber"}">${escapeHtml(twistOv.badge)}</span>`;
+    }
+
+    let statsHtml = "";
+    let actionsHtml = "";
+
+    if (loc.type === "apartment") {
+      const totalZones = getAllApartmentHotspots().length;
+      statsHtml = `
+        <div class="map-insp-stats">
+          <span class="stat-chip">Оглянуто: ${state.inspectedZones.length} / ${totalZones}</span>
+          <span class="stat-chip">5 кімнат</span>
+        </div>
+      `;
+      actionsHtml = isHere
+        ? `<button class="btn btn-primary" data-map-action="enter" data-loc="${loc.id}" type="button">🔑 Увійти у квартиру № 404</button>`
+        : `<button class="btn btn-primary" data-map-action="travel-enter" data-loc="${loc.id}" type="button">${isWalk ? "🚶 Перейти у квартиру № 404 →" : "🚗 Поїхати у квартиру № 404 →"}</button>`;
+    } else if (loc.type === "office" || loc.type === "phone") {
+      const pProg = getPhoneCluesProgress();
+      const lockStatus = state.phonePasscodeUnlocked ? "🔓 iPhone розблоковано" : "🔒 iPhone на PIN-коді";
+      if (pProg.found >= pProg.total) rightChip = `<span class="map-chip green">✓ iPhone ${pProg.found}/${pProg.total}</span>`;
+      else if (!isHere) rightChip = `<span class="map-chip crimson">📱 ${pProg.found}/${pProg.total}</span>`;
+
+      statsHtml = `
+        <div class="map-insp-stats">
+          <span class="stat-chip">${lockStatus}</span>
+          <span class="stat-chip">У телефоні: ${pProg.found} / ${pProg.total}</span>
+        </div>
+      `;
+      actionsHtml = isHere
+        ? `
+          <button class="btn btn-primary" data-map-action="enter" data-loc="${loc.id}" type="button">🚪 Увійти в офіс детектива</button>
+          <button class="btn btn-secondary btn-sm" data-map-action="open-phone-direct" type="button">📱 Одразу відкрити iPhone</button>
+        `
+        : `<button class="btn btn-primary" data-map-action="travel-enter" data-loc="${loc.id}" type="button">🚗 Поїхати в офіс детектива →</button>`;
+    } else if (loc.type === "surveillance") {
+      const sProg = getSurveillanceCluesProgress();
+      rightChip = sProg.found >= sProg.total
+        ? `<span class="map-chip green">✓ ПЕРЕВІРЕНО</span>`
+        : `<span class="map-chip amber">⚡ ШВИДКИЙ ДОСТУП</span>`;
+      statsHtml = `
+        <div class="map-insp-stats">
+          <span class="stat-chip">4 кадри CCTV</span>
+          <span class="stat-chip">Доказів: ${sProg.found} / ${sProg.total}</span>
+        </div>
+      `;
+      actionsHtml = `<button class="btn btn-primary" data-map-action="enter" data-loc="${loc.id}" type="button">📹 Відкрити камери й паркінг</button>`;
+    } else if (loc.type === "suspect" && loc.suspectId && DATA.suspects[loc.suspectId]) {
+      const s = DATA.suspects[loc.suspectId];
+      const broken = s.confrontations.filter((c) => state.brokenConfrontations[c.id]).length;
+      const pct = Math.round((broken / s.confrontations.length) * 100);
+      const newQs = getNewQuestionCountForSuspect(s);
+      const pClass = pct === 0 ? "calm" : pct < 100 ? "tense" : "cracked";
+      if (pct >= 100) rightChip = `<span class="map-chip green">✓ ВИКРИТО ${broken}/${s.confrontations.length}</span>`;
+      else if (newQs > 0) rightChip = `<span class="map-chip amber">NEW ${newQs} ПИТАНЬ</span>`;
+
+      statsHtml = `
+        <div class="map-insp-stats">
+          <span class="stat-chip">Викрито: ${broken} / ${s.confrontations.length}</span>
+          <span class="stat-chip">Зріст: ${escapeHtml(s.height)}</span>
+          ${newQs > 0 ? `<span class="stat-chip" style="color:#f8d48b;">✨ Нові питання: ${newQs}</span>` : ""}
+        </div>
+        <div class="pressure-box" style="margin-bottom:12px;">
+          <div class="pressure-head">
+            <span>ТИСК НА ДОПИТІ</span>
+            <strong>${pct}%</strong>
+          </div>
+          <div class="pressure-track">
+            <div class="pressure-fill ${pClass}" style="width:${Math.max(10, pct)}%;"></div>
+          </div>
+        </div>
+      `;
+      actionsHtml = isHere
+        ? `<button class="btn btn-primary" data-map-action="enter" data-loc="${loc.id}" type="button">🗣️ Почати / продовжити допит</button>`
+        : `<button class="btn btn-primary" data-map-action="travel-enter" data-loc="${loc.id}" type="button">${route.mode === "пішки по поверху" ? "🚶 Перейти в кв. 405 на допит →" : "🚗 Виїхати на допит →"}</button>`;
+    } else if (loc.type === "clue_poi") {
+      rightChip = loc.id === "poi_osokorky"
+        ? `<span class="map-chip crimson">🚨 ГАРЯЧИЙ СЛІД</span>`
+        : `<span class="map-chip green">✓ ПЕРЕВІРЕНЕ АЛІБІ</span>`;
+
+      if (loc.id === "poi_okko") {
+        actionsHtml = `
+          <button class="btn btn-primary" data-map-action="inspect-ev" data-ev="${loc.evidenceId}" type="button">🧾 Відкрити квитанцію АЗС OKKO</button>
+          ${!isHere ? `<button class="btn btn-secondary btn-sm" data-map-action="travel-only" data-loc="${loc.id}" type="button">🚗 Прокласти маршрут по трасі</button>` : ""}
+        `;
+      } else {
+        actionsHtml = `
+          <button class="btn btn-crimson" data-map-action="enter" data-loc="${loc.id}" type="button">⚖️ Перейти до фінального вердикту</button>
+          <button class="btn btn-secondary btn-sm" data-map-action="inspect-ev" data-ev="${loc.evidenceId}" type="button">🚘 Відкрити зведення камер мосту</button>
+        `;
+      }
+    }
+
+    const routeLine = loc.instantOpen
+      ? `<span>Доступ до архіву</span><strong>⚡ Миттєво по кліку</strong>`
+      : isHere
+        ? `<span>Позиція детектива</span><strong>На місці</strong>`
+        : `<span>Маршрут (${route.mode})</span><strong>${route.totalKm.toFixed(1)} км · ~${route.totalMin} хв</strong>`;
+
+    box.innerHTML = `
+      <div class="map-insp-hero">
+        <img src="${loc.image}" alt="${escapeHtml(loc.title)}" />
+        <div class="map-insp-hero-badges">
+          <span class="map-chip">${escapeHtml(loc.district)}</span>
+          ${rightChip}
+        </div>
+      </div>
+      <div class="map-insp-body">
+        <h3>${escapeHtml(loc.title)}</h3>
+        <div class="map-insp-address">📍 ${escapeHtml(effectiveAddress)}</div>
+        <p class="map-insp-desc">${escapeHtml(desc)}</p>
+        <div class="map-insp-route-box">${routeLine}</div>
+        ${statsHtml}
+        <div class="map-insp-actions">${actionsHtml}</div>
+      </div>
+    `;
+
+    box.querySelectorAll("[data-map-action]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const act = btn.dataset.mapAction;
+        if (act === "enter") {
+          SFX.pinKey();
+          enterMapLocation(btn.dataset.loc);
+        } else if (act === "travel-enter") {
+          travelToMapLocation(btn.dataset.loc, true);
+        } else if (act === "travel-only") {
+          travelToMapLocation(btn.dataset.loc, false);
+        } else if (act === "inspect-ev") {
+          SFX.pinKey();
+          openEvidenceLightbox(btn.dataset.ev);
+        } else if (act === "open-phone-direct") {
+          SFX.pinKey();
+          switchTab("phone");
+        }
+      });
+    });
+  }
+
+  function renderCityMapRoster() {
+    const listEl = document.getElementById("map-roster-list");
+    const countEl = document.getElementById("map-visited-count");
+    if (!listEl) return;
+
+    const visible = getVisibleMapLocations();
+    const hiddenSuspects = getUndiscoveredSuspects();
+    const activeId = selectedMapLocation || state.detectiveLocation;
+    const visitedVisible = visible.filter((loc) => (state.visitedLocations || []).includes(loc.id)).length;
+    if (countEl) {
+      countEl.textContent = hiddenSuspects.length > 0
+        ? `Відвідано: ${visitedVisible}/${visible.length} · +${hiddenSuspects.length} ?`
+        : `Відвідано: ${visitedVisible} / ${visible.length}`;
+    }
+
+    const visibleHtml = visible
+      .map((loc) => {
+        const isHere = state.detectiveLocation === loc.id;
+        const isSelected = activeId === loc.id;
+        const route = findMapRoute(state.detectiveLocation, loc.id);
+        let newTag = "";
+        let sub = loc.district;
+
+        if (loc.type === "suspect" && loc.suspectId && DATA.suspects[loc.suspectId]) {
+          const s = DATA.suspects[loc.suspectId];
+          const newQs = getNewQuestionCountForSuspect(s);
+          const isNewPerson = (state.newlyDiscoveredSuspects || []).includes(loc.suspectId);
+          const broken = s.confrontations.filter((c) => state.brokenConfrontations[c.id]).length;
+          const twistOv = getEffectiveMapOverride(loc.id);
+          if (twistOv && twistOv.badge) {
+            newTag += `<span class="twist-mini-pill ${twistOv.badgeTone || "amber"}">${escapeHtml(twistOv.badge)}</span>`;
+          }
+          if (newQs > 0) newTag += `<span class="new-tag" style="margin-left:4px;">NEW ${newQs}</span>`;
+          else if (isNewPerson) newTag += `<span class="new-tag" style="margin-left:4px;">НОВИЙ</span>`;
+          sub = `${loc.district} · викрито ${broken}/${s.confrontations.length}`;
+        } else if (loc.type === "office" || loc.type === "phone") {
+          const pProg = getPhoneCluesProgress();
+          if (pProg.found < pProg.total) newTag = `<span class="new-tag" style="margin-left:4px;background:var(--crimson);color:#fff;">📱 !</span>`;
+          sub = `Стіл із iPhone · ${pProg.found}/${pProg.total} зачіпок`;
+        } else if (loc.type === "surveillance") {
+          const sProg = getSurveillanceCluesProgress();
+          sub = `Камери та паркінг · ${sProg.found}/${sProg.total}`;
+        }
+
+        let thumb = `<img src="${loc.image}" alt="" class="map-roster-thumb" />`;
+        if (loc.type === "clue_poi") {
+          thumb = `<span class="map-roster-ico">${loc.icon}</span>`;
+        } else if (loc.type === "phone") {
+          thumb = `<span class="map-roster-ico ico-phone">📱</span>`;
+        }
+
+        const isWalk = route.mode && route.mode.startsWith("пішки");
+        const etaHtml = loc.instantOpen
+          ? `<span class="map-eta-tag here">⚡ Відкрити</span>`
+          : isHere
+            ? `<span class="map-eta-tag here">📍 ТУТ</span>`
+            : `<span class="map-eta-tag">${isWalk ? "🚶 1 хв" : `🚗 ${route.totalMin} хв`}</span>`;
+
+        return `
+          <button
+            class="map-roster-item ${isSelected ? "selected" : ""} ${isHere ? "is-here" : ""}"
+            data-roster-loc="${loc.id}"
+            type="button"
+          >
+            ${thumb}
+            <div class="map-roster-info">
+              <div class="map-roster-name">${escapeHtml(loc.title)}${newTag}</div>
+              <div class="map-roster-sub">${escapeHtml(sub)}</div>
+            </div>
+            <div class="map-roster-meta">${etaHtml}</div>
+          </button>
+        `;
+      })
+      .join("");
+
+    const hiddenHtml =
+      hiddenSuspects.length > 0
+        ? `
+          <div class="map-roster-locked" aria-label="Ще не виявлені фігуранти справи">
+            <span class="map-roster-ico ico-locked">?</span>
+            <div class="map-roster-info">
+              <div class="map-roster-name">Невідомі фігуранти · ще ${hiddenSuspects.length}</div>
+              <div class="map-roster-sub">Оглядай квартиру, iPhone і камери — нові люди з’являться на карті автоматично.</div>
+            </div>
+          </div>
+        `
+        : "";
+
+    listEl.innerHTML = visibleHtml + hiddenHtml;
+
+    listEl.querySelectorAll("[data-roster-loc]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const locId = btn.dataset.rosterLoc;
+        const loc = getMapLocationById(locId);
+        if (loc && loc.instantOpen) {
+          SFX.pinKey();
+          enterMapLocation(locId);
+          return;
+        }
+        if (selectedMapLocation === locId) {
+          if (state.detectiveLocation === locId) {
+            SFX.pinKey();
+            enterMapLocation(locId);
+          } else {
+            travelToMapLocation(locId, true);
+          }
+          return;
+        }
+        SFX.pinKey();
+        selectedMapLocation = locId;
+        renderCityMapInspector(locId);
+        renderCityMapRoster();
+        document.querySelectorAll(".map-pin").forEach((el) => {
+          el.classList.toggle("selected", el.dataset.loc === locId);
+        });
+        drawMapPreviewRoute(locId);
+      });
+    });
+  }
+
+  function renderCityMap() {
+    if (!DATA.cityMap) return;
+    const curLoc = getMapLocationById(state.detectiveLocation) || getMapLocationById("apt_404");
+    if (!selectedMapLocation || !getVisibleMapLocations().some((l) => l.id === selectedMapLocation)) {
+      selectedMapLocation = curLoc ? curLoc.id : "apt_404";
+    }
+
+    const currentLabel = document.getElementById("map-current-label");
+    if (currentLabel && curLoc) {
+      currentLabel.textContent = `Зараз: ${curLoc.shortTitle}`;
+    }
+
+    const autoToggle = document.getElementById("map-auto-enter-toggle");
+    if (autoToggle) {
+      autoToggle.checked = state.mapAutoEnter !== false;
+    }
+
+    document.querySelectorAll(".map-daryna-link").forEach((el) => {
+      el.classList.toggle("hidden", !isSuspectDiscovered("daryna"));
+    });
+
+    renderMapClueTracks();
+    renderCityMapPins();
+    renderCityMapInspector(selectedMapLocation);
+    renderCityMapRoster();
+
+    if (!mapTravelAnim && curLoc) {
+      positionDetectiveMarker(curLoc.x, curLoc.y, null, false);
+      drawMapPreviewRoute(selectedMapLocation);
+    }
+  }
+
+  // ==========================================================================
+  // ЛОКАЦІЯ «ОФІС ДЕТЕКТИВА» (ІНТЕРАКТИВНИЙ РОБОЧИЙ СТІЛ ІЗ ТЕЛЕФОНОМ)
+  // ==========================================================================
+  function getOfficeItems() {
+    const pProg = getPhoneCluesProgress();
+    const lockNote = state.phonePasscodeUnlocked
+      ? `Розблоковано · ${pProg.found}/${pProg.total}`
+      : `Заблоковано (PIN)`;
+    return [
+      {
+        id: "office_phone",
+        icon: "📱",
+        label: "Резервний iPhone",
+        mobileLabel: "iPhone",
+        sub: lockNote,
+        x: 48.0,
+        y: 70.6,
+        isPhone: true,
+        badge: pProg.found < pProg.total ? "!" : "✓",
+        badgeClass: pProg.found < pProg.total ? "alert-badge" : "cracked-badge",
+        title: "Резервний iPhone Соломії",
+        eyebrow: "РЕЧОВИЙ ДОКАЗ · ПІД НАСТІЛЬНОЮ ЛАМПОЮ",
+        text: state.phonePasscodeUnlocked
+          ? `Смартфон розблоковано. Зібрано ${pProg.found} із ${pProg.total} зачіпок (чати, голосові, фото, «Розумний дім» і Сейф нотаток).`
+          : "Старий резервний iPhone SE Соломії з анонімної коробки. Екран просить 4-значний код допуску — підказка чекає у спальні квартири № 404 та в поліцейському рапорті.",
+        primaryLabel: "📱 Взяти смартфон у руки",
+        onPrimary: () => {
+          SFX.pinKey();
+          switchTab("phone");
+        }
+      },
+      {
+        id: "office_parcel",
+        icon: "📦",
+        label: "Анонімна коробка",
+        mobileLabel: "Коробка",
+        sub: "Записка й ключі 404",
+        x: 24.0,
+        y: 69.5,
+        title: "Анонімна посилка й ключі",
+        eyebrow: "ДОСТАВЛЕНО 18 ЛИСТОПАДА · ОПЛАТА ГОТІВКОЮ НА ПОДОЛІ",
+        text: "Картонна коробка без зворотної адреси. Всередині лежали ключі від квартири № 404, резервний iPhone Соломії та коротка записка: «Вона не поїхала у Варшаву. Перевір ніч 14 листопада з 21:00 до 01:30. Не довіряй нікому на слово.»",
+        primaryLabel: "📄 Відкрити оригінал записки",
+        onPrimary: () => {
+          SFX.pinKey();
+          openEvidenceLightbox("ev_box_note");
+        }
+      },
+      {
+        id: "office_report",
+        icon: "📄",
+        label: "Рапорт поліції",
+        mobileLabel: "Рапорт",
+        sub: "Справа № 404/11",
+        x: 68.5,
+        y: 72.0,
+        title: "Поліцейський рапорт № 404/11",
+        eyebrow: "ПЕРЕВІРКУ ЗАКРИТО ЗА 48 ГОДИН",
+        text: "Офіційний витяг поліції: паспортні дані Соломії (27.03.1994, зріст 164 см, без авто) та 3 пункти, через які справу списали на «добровільний від’їзд до Варшави».",
+        primaryLabel: "📋 Відкрити повний рапорт",
+        onPrimary: () => {
+          SFX.pinKey();
+          openEvidenceLightbox("ev_police_report");
+        }
+      },
+      {
+        id: "office_board",
+        icon: "🧵",
+        label: "Дошка зв’язків",
+        mobileLabel: "Дошка",
+        sub: `Ниток: ${state.boardLinksFound.length}/${DATA.board.links.length}`,
+        x: 77.2,
+        y: 32.5,
+        title: "Дошка розслідування",
+        eyebrow: "АНАЛІЗ ДОКАЗІВ · ЧЕРВОНІ НИТКИ",
+        text: `На стіні твого офісу — пробкова дошка для зіставлення фактів. Зараз знайдено ${state.boardLinksFound.length} із ${DATA.board.links.length} ключових зв’язків та ${state.collectedEvidence.length} із ${Object.keys(DATA.evidence).length} доказів.`,
+        primaryLabel: "🧵 Підійти до дошки зв’язків",
+        onPrimary: () => {
+          SFX.pinKey();
+          switchTab("notebook");
+          switchSubtab("board");
+        }
+      }
+    ];
+  }
+
+  function renderOffice() {
+    const hsLayer = document.getElementById("office-hotspots-layer");
+    const quickBar = document.getElementById("office-quick-bar");
+    const inspector = document.getElementById("office-inspector");
+    if (!hsLayer || !quickBar || !inspector) return;
+
+    const items = getOfficeItems();
+    const active = items.find((it) => it.id === selectedOfficeItem) || items[0];
+
+    hsLayer.innerHTML = items
+      .map((it) => {
+        const badgeHtml = it.badge
+          ? `<span class="map-pin-badge ${it.badgeClass || ""}">${escapeHtml(it.badge)}</span>`
+          : "";
+        return `
+          <button
+            class="office-hotspot ${it.isPhone ? "is-phone" : ""} ${active.id === it.id ? "selected" : ""}"
+            data-office-item="${it.id}"
+            type="button"
+            style="left:${it.x}%; top:${it.y}%;"
+            aria-label="${escapeHtml(it.label)}"
+          >
+            <span class="office-hs-orb">${it.icon}${badgeHtml}</span>
+            <span class="office-hs-label">
+              <span class="pin-tag-full">${escapeHtml(it.label)}</span>
+              <span class="pin-tag-compact">${escapeHtml(it.mobileLabel || it.label)}</span>
+            </span>
+          </button>
+        `;
+      })
+      .join("");
+
+    quickBar.innerHTML = items
+      .map(
+        (it) => `
+          <button
+            class="office-quick-btn ${it.isPhone ? "is-phone" : ""} ${active.id === it.id ? "active" : ""}"
+            data-office-quick="${it.id}"
+            type="button"
+          >
+            <span style="font-size:1.15rem;">${it.icon}</span>
+            <span>
+              ${escapeHtml(it.label)}
+              <small>${escapeHtml(it.sub)}</small>
+            </span>
+          </button>
+        `
+      )
+      .join("");
+
+    inspector.innerHTML = `
+      <div class="office-insp-box">
+        <div class="office-insp-head">
+          <div class="office-insp-ico">${active.icon}</div>
+          <div>
+            <h3>${escapeHtml(active.title)}</h3>
+            <div class="office-insp-sub">${escapeHtml(active.eyebrow)}</div>
+          </div>
+        </div>
+        <p class="office-insp-text">${escapeHtml(active.text)}</p>
+        <div class="office-insp-actions">
+          <button id="office-primary-action" class="btn btn-primary" type="button">
+            ${escapeHtml(active.primaryLabel)}
+          </button>
+          ${
+            active.id !== "office_phone"
+              ? `<button id="office-secondary-phone" class="btn btn-secondary btn-sm" type="button">📱 Взяти резервний iPhone</button>`
+              : ""
+          }
+        </div>
+      </div>
+    `;
+
+    const primaryBtn = document.getElementById("office-primary-action");
+    if (primaryBtn) primaryBtn.addEventListener("click", active.onPrimary);
+    const secPhoneBtn = document.getElementById("office-secondary-phone");
+    if (secPhoneBtn) {
+      secPhoneBtn.addEventListener("click", () => {
+        SFX.pinKey();
+        switchTab("phone");
+      });
+    }
+
+    hsLayer.querySelectorAll("[data-office-item]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.officeItem;
+        selectedOfficeItem = id;
+        const item = items.find((x) => x.id === id);
+        if (id === "office_phone" || id === "office_board") {
+          if (item) item.onPrimary();
+          return;
+        }
+        SFX.pinKey();
+        renderOffice();
+      });
+    });
+
+    quickBar.querySelectorAll("[data-office-quick]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.officeQuick;
+        const item = items.find((x) => x.id === id);
+        if (id === "office_phone" || selectedOfficeItem === id) {
+          selectedOfficeItem = id;
+          if (item) item.onPrimary();
+          return;
+        }
+        SFX.pinKey();
+        selectedOfficeItem = id;
+        renderOffice();
+      });
+    });
   }
 
   // ==========================================================================
@@ -942,6 +2469,9 @@
     screen.querySelectorAll("[data-lock-open]").forEach((btn) => {
       btn.addEventListener("click", () => openLockPasscode(btn.dataset.lockOpen));
     });
+
+    // На екрані блокування iPhone прямо видно пропущений виклик від Дарини (кв. 405)
+    discoverSuspect("daryna", "пропущений виклик на екрані iPhone (кв. 405)");
   }
 
   function renderPhonePasscodeScreen(screen) {
@@ -1083,6 +2613,21 @@
       state.phoneSubId = null;
       renderPhone();
       return;
+    }
+
+    if (!Array.isArray(state.openedChats)) state.openedChats = [];
+    if (!state.openedChats.includes(chat.id)) {
+      state.openedChats.push(chat.id);
+      if (chat.id === "chat_daryna") {
+        discoverSuspect("daryna", "листування в iPhone");
+      } else if (chat.id === "chat_marko") {
+        state.markoAddressKnown = true;
+        discoverSuspect("marko", "листування в iPhone");
+      }
+      saveState();
+    } else if (chat.id === "chat_marko" && !state.markoAddressKnown) {
+      state.markoAddressKnown = true;
+      saveState();
     }
 
     const isLogged = chat.evidenceId && hasEvidence(chat.evidenceId);
@@ -1413,7 +2958,13 @@
     screen.querySelectorAll("[data-open-call]").forEach((row) => {
       row.addEventListener("click", () => {
         SFX.pinKey();
-        state.phoneSubId = row.dataset.openCall;
+        const callId = row.dataset.openCall;
+        state.phoneSubId = callId;
+        if (callId === "c2") {
+          discoverSuspect("marko", "журнал дзвінків iPhone");
+        } else if (callId === "c4") {
+          discoverSuspect("daryna", "журнал дзвінків iPhone");
+        }
         saveState();
         renderPhone();
       });
@@ -2095,14 +3646,29 @@
   function renderInterrogations(animateLast = false) {
     if (!animateLast) cancelTypewriter();
 
+    const discoveredSuspects = getDiscoveredSuspects();
+    const undiscoveredSuspects = getUndiscoveredSuspects();
+    if (!isSuspectDiscovered(state.activeSuspect) && discoveredSuspects.length > 0) {
+      state.activeSuspect = discoveredSuspects[0].id;
+      saveState();
+    }
+    markSuspectSeen(state.activeSuspect);
+
     const selector = document.getElementById("suspect-selector");
-    selector.innerHTML = Object.values(DATA.suspects)
+    const discoveredHtml = discoveredSuspects
       .map((s) => {
         const broken = s.confrontations.filter((c) => state.brokenConfrontations[c.id]).length;
         const newQs = getNewQuestionCountForSuspect(s);
+        const isNewPerson = (state.newlyDiscoveredSuspects || []).includes(s.id);
+        const dotHtml =
+          newQs > 0
+            ? `<span class="suspect-new-dot">NEW ${newQs}</span>`
+            : isNewPerson
+            ? `<span class="suspect-new-dot">НОВИЙ</span>`
+            : "";
         return `
           <button class="suspect-tab ${state.activeSuspect === s.id ? "active" : ""}" data-suspect="${s.id}" type="button">
-            ${newQs > 0 ? `<span class="suspect-new-dot">NEW ${newQs}</span>` : ""}
+            ${dotHtml}
             <img src="${s.portrait}" alt="${escapeHtml(s.name)}" />
             <div>
               <div class="suspect-tab-name">${escapeHtml(s.name)}</div>
@@ -2114,16 +3680,65 @@
       })
       .join("");
 
+    const lockedHtml = undiscoveredSuspects
+      .map(
+        () => `
+          <button class="suspect-tab locked-suspect" data-locked-suspect="1" type="button" title="Знайди зачіпку у квартирі, iPhone або камерах, щоб вийти на цього фігуранта">
+            <div class="suspect-locked-avatar" aria-hidden="true">?</div>
+            <div>
+              <div class="suspect-tab-name">Невідомий фігурант</div>
+              <div class="suspect-tab-meta">Особу не встановлено</div>
+              <span class="suspect-breaks-pill locked-pill">🔒 Шукай сліди</span>
+            </div>
+          </button>
+        `
+      )
+      .join("");
+
+    selector.innerHTML = discoveredHtml + lockedHtml;
+
     selector.querySelectorAll("[data-suspect]").forEach((b) => {
       b.addEventListener("click", () => {
+        const nextId = b.dataset.suspect;
+        const changed = state.activeSuspect !== nextId;
         SFX.pinKey();
-        state.activeSuspect = b.dataset.suspect;
+        state.activeSuspect = nextId;
+        markSuspectSeen(nextId);
+        syncDetectiveLocation(nextId, false);
         saveState();
         renderInterrogations(false);
+        if (changed) {
+          flushPendingStoryEvents();
+        }
+      });
+    });
+
+    selector.querySelectorAll("[data-locked-suspect]").forEach((b) => {
+      b.addEventListener("click", () => {
+        SFX.pinKey();
+        showToast(
+          "🔒 ФІГУРАНТА ЩЕ НЕ ВИЯВЛЕНО",
+          "Досліди квартиру № 404, резервний iPhone або камери — нові люди відкриються, щойно натрапиш на їхній слід."
+        );
       });
     });
 
     const suspect = DATA.suspects[state.activeSuspect];
+    const locChip = document.getElementById("interrogation-location-chip");
+    const suspectLoc = getMapLocationById(suspect.id);
+    if (locChip && suspectLoc) {
+      const addr = getEffectiveMapAddress(suspectLoc);
+      locChip.textContent = `📍 ${suspectLoc.district} · ${addr}`;
+    }
+    const suspectTwists = getSuspectEventStatuses(suspect.id);
+    const suspectTwistsHtml = suspectTwists.length
+      ? `<div class="suspect-twist-list">${suspectTwists
+          .map(
+            (st) =>
+              `<button class="suspect-twist-pill ${st.tone}" data-open-twist="${st.id}" type="button" title="Натисни, щоб перечитати повідомлення">${escapeHtml(st.text)}</button>`
+          )
+          .join("")}</div>`
+      : "";
     const brokenCount = suspect.confrontations.filter((c) => state.brokenConfrontations[c.id]).length;
     const pressurePct = Math.round((brokenCount / suspect.confrontations.length) * 100);
     const pressureClass = pressurePct === 0 ? "calm" : pressurePct < 100 ? "tense" : "cracked";
@@ -2142,6 +3757,7 @@
           <span class="stat-chip">Вік: ${suspect.age}</span>
           <span class="stat-chip">Зріст: ${escapeHtml(suspect.height)}</span>
         </div>
+        ${suspectTwistsHtml}
         <p class="dossier-bio">${escapeHtml(suspect.bio)}</p>
         <div class="pressure-box">
           <div class="pressure-head">
@@ -2158,6 +3774,16 @@
 
     dossier.querySelector("#dossier-zoom-btn").addEventListener("click", () => {
       openLightboxImage(suspect.portrait, `${suspect.name} · ${suspect.role}`);
+    });
+    dossier.querySelectorAll("[data-open-twist]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const ev = getStoryEventById(btn.dataset.openTwist);
+        const meta = state.triggeredEventMeta && state.triggeredEventMeta[btn.dataset.openTwist];
+        if (ev) {
+          SFX.pinKey();
+          openStoryEventModal(ev, meta ? meta.evidenceId : null, true);
+        }
+      });
     });
 
     // Журнал діалогу
@@ -2264,6 +3890,11 @@
     if (q.unlocksEvidence && !hasEvidence(q.unlocksEvidence)) {
       collectEvidence(q.unlocksEvidence, true);
       showToast("ОТРИМАНО НОВИЙ ФАЙЛ", DATA.evidence[q.unlocksEvidence].title);
+    }
+    if (qid === "d_q1") {
+      discoverSuspect("roman", "свідчення Дарини про чоловіка з «Атлант-Буд»");
+    } else if (qid === "m_q3") {
+      discoverSuspect("daryna", "згадка Марка про сусідку з кв. 405");
     }
     saveState();
     updateCounters();
@@ -2446,6 +4077,26 @@
         kind: "miss",
         speaker: suspect.name,
         text: replyText
+      });
+    }
+
+    if (suspect.id === "roman" && match && match.id === "r_b1") {
+      discoverSuspect("daryna", "свідчення Кривоноса про сусідку з кв. 405");
+    }
+    if ((suspect.id === "olena" || suspect.id === "daryna") && evidenceId === "ev_usb_adapter") {
+      discoverSuspect("marko", "розшифровка ініціалів «M.D.» на допиті");
+    }
+    if ((suspect.id === "olena" || suspect.id === "daryna") && evidenceId === "ev_pharmacy_receipt") {
+      state.markoAddressKnown = true;
+      discoverSuspect("marko", "згадка про офіс на Сагайдачного, 24");
+    }
+
+    const queuedTwist = queueStoryEventIfMatched(suspect, evidenceId);
+    if (queuedTwist && queuedTwist.dialogueHint) {
+      state.dialogueHistory[suspect.id].push({
+        kind: "system-hint",
+        speaker: "👁️ СПОСТЕРЕЖЕННЯ",
+        text: queuedTwist.dialogueHint
       });
     }
 
@@ -3370,7 +5021,7 @@
 
     // 3. Хронологія
     const tlEl = document.getElementById("timeline-list");
-    tlEl.innerHTML = DATA.timeline
+    const nightTimelineHtml = DATA.timeline
       .map((item) => {
         const unlocked =
           item.requires.some((id) => hasEvidence(id)) ||
@@ -3383,6 +5034,38 @@
         `;
       })
       .join("");
+
+    const activeTwists = getActiveStoryEvents();
+    const twistsTimelineHtml = activeTwists.length
+      ? `
+        <div class="timeline-section-divider">⚡ ПОВОРОТИ ПІД ЧАС ТВОГО РОЗСЛІДУВАННЯ (${activeTwists.length} / ${getStoryEventsList().length})</div>
+        ${activeTwists
+          .map(
+            (ev) => `
+            <button class="timeline-node twist-node ${ev.tone || "amber"}" data-replay-twist="${ev.id}" type="button">
+              <div class="timeline-time">${ev.icon} ${escapeHtml(ev.shortTitle)}</div>
+              <div class="timeline-twist-body">
+                <span>${escapeHtml(ev.timelineText)}</span>
+                <small class="timeline-replay-hint">Перечитати повідомлення →</small>
+              </div>
+            </button>
+          `
+          )
+          .join("")}
+      `
+      : "";
+
+    tlEl.innerHTML = nightTimelineHtml + twistsTimelineHtml;
+    tlEl.querySelectorAll("[data-replay-twist]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const ev = getStoryEventById(btn.dataset.replayTwist);
+        const meta = state.triggeredEventMeta && state.triggeredEventMeta[btn.dataset.replayTwist];
+        if (ev) {
+          SFX.pinKey();
+          openStoryEventModal(ev, meta ? meta.evidenceId : null, true);
+        }
+      });
+    });
 
     // 4. Власні нотатки
     const notesArea = document.getElementById("player-notes");
@@ -3556,18 +5239,37 @@
     const wrap = document.getElementById("verdict-form-wrap");
     const count = state.collectedEvidence.length;
     const totalEv = Object.keys(DATA.evidence).length;
-    const endingsUnlocked = (state.unlockedEndings || []).length;
+    const activeTwists = getActiveStoryEvents();
+    const totalTwists = getStoryEventsList().length;
+    const styleInfo = getInvestigationStyle(activeTwists);
     const canSeeRecon = state.solvedTrueEnding || (state.unlockedEndings || []).includes("true_ending");
     const warn =
       count < 12
         ? `<div class="verdict-warn">⚠️ У тебе поки зібрано <strong>${count} із ${totalEv}</strong> доказів. Ти можеш висунути звинувачення вже зараз, але ризикуєш пропустити вирішальний поворот!</div>`
         : `<div class="verdict-warn" style="background:var(--green-soft); border-color:rgba(62,207,142,0.4); color:#b8f5d8;">✓ Зібрано <strong>${count} із ${totalEv}</strong> доказів · Червоних ниток: <strong>${state.boardLinksFound.length} / ${DATA.board.links.length}</strong>. Ти готова скласти повну картину ночі 14 листопада!</div>`;
 
+    const twistsSummaryHtml =
+      activeTwists.length === 0
+        ? `<span>${styleInfo.icon} Хід справи: <strong>${escapeHtml(styleInfo.label)}</strong> <span class="muted">(0 / ${totalTwists} поворотів · без витоків)</span></span>`
+        : `
+          <div class="verdict-twists-wrap">
+            <span>⚡ Живі повороти в цій справі: <strong>${activeTwists.length} / ${totalTwists}</strong></span>
+            <div class="verdict-twist-chips">
+              ${activeTwists
+                .map(
+                  (ev) =>
+                    `<button class="verdict-twist-chip ${ev.tone || "amber"}" data-verdict-twist="${ev.id}" type="button">${ev.icon} ${escapeHtml(ev.shortTitle)}</button>`
+                )
+                .join("")}
+            </div>
+          </div>
+        `;
+
     wrap.innerHTML = `
       <span class="eyebrow">ФІНАЛЬНЕ ВИКРИТТЯ · ПОТРІБНІ ТОЧНІ ВИСНОВКИ</span>
       <h3 style="font-family:var(--font-serif); font-size:1.5rem; margin-bottom:14px;">Подай остаточний звіт слідчому</h3>
       <div class="endings-badge-row">
-        <span>🏆 Відкрито фіналів справи: <strong>${endingsUnlocked} / 5</strong></span>
+        ${twistsSummaryHtml}
         ${
           canSeeRecon
             ? `<button id="verdict-recon-btn" class="btn btn-amber btn-sm" type="button">🎬 Повний розбір ночі 14 листопада</button>`
@@ -3607,6 +5309,17 @@
       reconBtn.addEventListener("click", openReconstructionModal);
     }
 
+    wrap.querySelectorAll("[data-verdict-twist]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const ev = getStoryEventById(btn.dataset.verdictTwist);
+        const meta = state.triggeredEventMeta && state.triggeredEventMeta[btn.dataset.verdictTwist];
+        if (ev) {
+          SFX.pinKey();
+          openStoryEventModal(ev, meta ? meta.evidenceId : null, true);
+        }
+      });
+    });
+
     wrap.querySelectorAll('input[type="radio"]').forEach((inp) => {
       inp.addEventListener("change", () => {
         SFX.pinKey();
@@ -3639,6 +5352,8 @@
   }
 
   function evaluateVerdict() {
+    if (flushPendingStoryEvents()) return;
+
     const ans = state.verdictDraft;
     const qs = DATA.verdict.questions;
     const totalQs = qs.length;
@@ -3681,34 +5396,78 @@
     if (endingKey !== "true_ending") SFX.contradictionBoom();
 
     const ending = DATA.endings[endingKey];
+    const activeTwists = getActiveStoryEvents();
+    const totalTwists = getStoryEventsList().length;
+    const styleInfo = getInvestigationStyle(activeTwists);
     const squares = checks.map((ok) => (ok ? "🟩" : "🟥")).join("");
     const canSeeRecon = endingKey === "true_ending" || state.unlockedEndings.includes("true_ending");
+    const styleLine =
+      endingKey === "true_ending"
+        ? `⚡ Стиль: ${styleInfo.icon} ${styleInfo.label} · Повороти: ${activeTwists.length}/${totalTwists}`
+        : `⚡ Повороти справи: ${activeTwists.length}/${totalTwists}`;
     const shareText = [
       `🕵️‍♀️ Справа «Квартира № 404»`,
       `🏆 Результат: ${rankLabel} (${score}/${totalQs}) ${squares}`,
+      styleLine,
       `⏱️ Час: ${formatTime(state.elapsedSeconds)} · 💡 Підказок: ${state.hintsUsed}`,
       `🔎 Докази: ${state.collectedEvidence.length}/${totalEv} · 🧵 Нитки: ${state.boardLinksFound.length}/${DATA.board.links.length} · ⚡ Викриття: ${Object.keys(state.brokenConfrontations).length}/9`,
       `Без спойлерів — спробуй розкрити справу теж:`,
       `https://annamudra.github.io/kvartyra-404/`
     ].join("\n");
 
+    const dynamicConsequencesHtml =
+      endingKey === "true_ending"
+        ? activeTwists.length === 0
+          ? `
+            <div class="ending-consequences quiet">
+              <div class="ending-cons-head">${styleInfo.icon} СТИЛЬ РОЗКРИТТЯ: ${escapeHtml(styleInfo.label.toUpperCase())}</div>
+              <p>${escapeHtml(DATA.quietOperationEpilogue || "")}</p>
+            </div>
+          `
+          : `
+            <div class="ending-consequences">
+              <div class="ending-cons-head">⚡ НАСЛІДКИ ТВОЇХ РІШЕНЬ ПІД ЧАС РОЗСЛІДУВАННЯ (${activeTwists.length} / ${totalTwists})</div>
+              <ul class="ending-cons-list">
+                ${activeTwists
+                  .map(
+                    (ev) => `
+                    <li>
+                      <strong>${ev.icon} ${escapeHtml(ev.shortTitle)}:</strong>
+                      ${escapeHtml(ev.epilogue)}
+                    </li>
+                  `
+                  )
+                  .join("")}
+              </ul>
+            </div>
+          `
+        : "";
+
     const modal = document.getElementById("ending-modal");
     const content = document.getElementById("ending-content");
 
     content.innerHTML = `
-      <span class="ending-badge ${ending.tone}">${escapeHtml(ending.badge)}</span>
+      <div class="ending-badges-row">
+        <span class="ending-badge ${ending.tone}">${escapeHtml(ending.badge)}</span>
+        ${
+          endingKey === "true_ending"
+            ? `<span class="ending-badge style-pill ${styleInfo.tone}">${styleInfo.icon} ${escapeHtml(styleInfo.label)}</span>`
+            : ""
+        }
+      </div>
       <h2 id="ending-title" class="ending-title">${escapeHtml(ending.title)}</h2>
       <p class="ending-lead">${escapeHtml(ending.lead)}</p>
       <div class="ending-story">
         ${ending.story.map((p) => `<p>${escapeHtml(p)}</p>`).join("")}
       </div>
+      ${dynamicConsequencesHtml}
       <div class="ending-score">
         <div>Точність: <strong>${score} / ${totalQs}</strong></div>
         <div>Час: <strong>${formatTime(state.elapsedSeconds)}</strong></div>
         <div>Підказок: <strong>${state.hintsUsed}</strong></div>
         <div>Докази: <strong>${state.collectedEvidence.length} / ${totalEv}</strong></div>
         <div>Нитки: <strong>${state.boardLinksFound.length} / ${DATA.board.links.length}</strong></div>
-        <div>Фінали: <strong>${state.unlockedEndings.length} / 5</strong></div>
+        <div>Повороти: <strong>${activeTwists.length} / ${totalTwists}</strong></div>
       </div>
       <div class="share-card-box">
         <div class="eyebrow" style="margin-bottom:6px;">КАРТКА РЕЗУЛЬТАТУ (БЕЗ СПОЙЛЕРІВ)</div>
@@ -3773,7 +5532,8 @@
 
   function renderCatalog() {
     const grid = document.getElementById("catalog-grid");
-    const endingsCount = (state.unlockedEndings || []).length;
+    const totalTwists = getStoryEventsList().length;
+    const discoveredTwists = (state.discoveredEventsEver || []).length;
     const canSeeRecon = state.solvedTrueEnding || (state.unlockedEndings || []).includes("true_ending");
     const primaryLabel = state.started ? "▶ Продовжити розслідування" : "🔑 Почати справу";
 
@@ -3792,7 +5552,8 @@
           <div class="case-card-badges">
             <span class="case-mini-badge">⏱️ 20–40 хв</span>
             <span class="case-mini-badge">🔎 ${state.collectedEvidence.length} / ${Object.keys(DATA.evidence).length}</span>
-            <span class="case-mini-badge gold">🏆 Фіналів: ${endingsCount} / 5</span>
+            <span class="case-mini-badge gold" title="Живі сюжетні події, які відкриваються від твоїх рішень на допитах">⚡ Повороти: ${discoveredTwists} / ${totalTwists}</span>
+            ${canSeeRecon ? `<span class="case-mini-badge green">✓ Розкрито</span>` : ""}
           </div>
           <div class="case-card-actions">
             <button id="catalog-play-404" class="btn btn-primary" type="button">${primaryLabel}</button>
@@ -3895,13 +5656,13 @@
     if (!state.phonePasscodeUnlocked) {
       return {
         title: "Розблокуй резервний iPhone Соломії",
-        text: "Перейди у вкладку «Телефон». Згадай стікер зі схованки за книжками у спальні: код допуску — день і місяць народження Соломії (ДДММ), які є в її закордонному паспорті та «Поліцейському рапорті № 404/11»."
+        text: "Зайди в «🕵️ Офіс детектива» на карті Києва та візьми зі столу резервний iPhone. Згадай стікер зі схованки за книжками у спальні: код допуску — день і місяць народження Соломії (ДДММ), які є в її закордонному паспорті та «Поліцейському рапорті № 404/11»."
       };
     }
     if (!hasEvidence("ev_chat_marko") || !hasEvidence("ev_chat_olena_sms") || !hasEvidence("ev_chat_daryna")) {
       return {
         title: "Уважно перечитай чати й прослухай голосові",
-        text: "Відкрий вкладку «Телефон → Чати» і зафіксуй ключові факти в переписках. Зверни увагу на дрібні деталі: адреси, перепустки та стиль звертання Соломії."
+        text: "У «🕵️ Офісі детектива» візьми зі столу резервний iPhone → «Чати» і зафіксуй ключові факти в переписках. Зверни увагу на дрібні деталі: адреси, перепустки та стиль звертання Соломії."
       };
     }
     if (!hasEvidence("ev_gallery_clues") || !hasEvidence("ev_smart_speaker")) {
@@ -3925,13 +5686,13 @@
     if (!hasEvidence("ev_cctv_impostor")) {
       return {
         title: "Проведи експертизу кадру о 00:42",
-        text: "Перейди у вкладку «Камери», вибери кадр 00:42 і клікни прямо по фігурі людини на фото, яка суперечить фактам про Соломію."
+        text: "Відкрий точку «📹 Камери · КПП ЖК» на карті Києва, вибери кадр 00:42 і клікни прямо по фігурі людини на фото, яка суперечить фактам про Соломію."
       };
     }
     if (!hasEvidence("ev_cctv_fake") || !hasEvidence("ev_parking_log")) {
       return {
         title: "Порівняй кадри під’їзду поруч!",
-        text: "У вкладці «Камери» натисни «⚖️ Порівняти 2 кадри поруч» і постав 21:40 та 22:14 (або 22:48). Потім повернися на кадр 22:14 і клікни прямо по аномалії на зображенні (та не забудь зафіксувати шлагбаум)."
+        text: "У точці «📹 Камери · КПП ЖК» на карті натисни «⚖️ Порівняти 2 кадри поруч» і постав 21:40 та 22:14 (або 22:48). Потім повернися на кадр 22:14 і клікни прямо по аномалії на зображенні (та не забудь зафіксувати шлагбаум)."
       };
     }
     if (!hasEvidence("ev_olena_alibi")) {
@@ -3997,16 +5758,20 @@
   function resetGame() {
     stopVoicePlayback();
     cancelTypewriter();
+    cancelMapTravel(true);
     const savedEndings = Array.isArray(state.unlockedEndings) ? [...state.unlockedEndings] : [];
+    const savedDiscoveredEvents = Array.isArray(state.discoveredEventsEver) ? [...state.discoveredEventsEver] : [];
     localStorage.removeItem(STORAGE_KEY);
     localStorage.removeItem("kvartyra404_save_v1");
     state = defaultState();
     state.unlockedEndings = savedEndings;
+    state.discoveredEventsEver = savedDiscoveredEvents;
     pinBuffer = "";
     lockPinBuffer = "";
     lockStep = "notifications";
     pendingLockApp = null;
     selectedBoardNode = null;
+    selectedMapLocation = null;
     evidenceSearchQuery = "";
     evidenceExpandAll = false;
     expandedEvidenceIds.clear();
@@ -4014,7 +5779,7 @@
     saveState();
     updateCounters();
     document.getElementById("case-timer").textContent = "00:00";
-    switchTab("apartment");
+    switchTab("map");
     setPrologueStep("intro");
     document.getElementById("prologue-overlay").classList.remove("hidden");
     showToast("НОВА ГРА", "Справу «Квартира № 404» розпочато спочатку.");
@@ -4149,6 +5914,56 @@
       renderInterrogations(false);
     });
 
+    document.querySelectorAll(".js-back-to-map").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        SFX.pinKey();
+        selectedMapLocation = state.detectiveLocation;
+        switchTab("map");
+      });
+    });
+
+    document.querySelectorAll(".js-back-to-office").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        SFX.pinKey();
+        switchTab("office");
+      });
+    });
+
+    const officeOpenPhoneBtn = document.getElementById("office-open-phone-btn");
+    if (officeOpenPhoneBtn) {
+      officeOpenPhoneBtn.addEventListener("click", () => {
+        SFX.pinKey();
+        switchTab("phone");
+      });
+    }
+
+    const backMapBtn = document.getElementById("interrogation-back-map-btn");
+    if (backMapBtn) {
+      backMapBtn.addEventListener("click", () => {
+        SFX.pinKey();
+        selectedMapLocation = state.activeSuspect;
+        switchTab("map");
+      });
+    }
+
+    const autoEnterToggle = document.getElementById("map-auto-enter-toggle");
+    if (autoEnterToggle) {
+      autoEnterToggle.addEventListener("change", (e) => {
+        state.mapAutoEnter = e.target.checked;
+        saveState();
+        SFX.pinKey();
+      });
+    }
+
+    const skipTravelBtn = document.getElementById("map-skip-travel-btn");
+    if (skipTravelBtn) {
+      skipTravelBtn.addEventListener("click", () => {
+        if (mapTravelAnim && typeof mapTravelAnim.completeFn === "function") {
+          mapTravelAnim.completeFn();
+        }
+      });
+    }
+
     document.getElementById("close-recon-btn").addEventListener("click", () => {
       document.getElementById("reconstruction-modal").classList.add("hidden");
     });
@@ -4180,10 +5995,19 @@
       saveState();
     });
 
-    ["present-modal", "hint-modal", "lightbox-modal", "reconstruction-modal"].forEach((id) => {
+    ["present-modal", "hint-modal", "lightbox-modal", "reconstruction-modal", "story-event-modal"].forEach((id) => {
       const m = document.getElementById(id);
+      if (!m) return;
       m.addEventListener("click", (e) => {
-        if (e.target === m) m.classList.add("hidden");
+        if (e.target === m) {
+          m.classList.add("hidden");
+          if (id === "story-event-modal") {
+            refreshActiveView();
+            if (state.pendingStoryEvents && state.pendingStoryEvents.length > 0) {
+              setTimeout(() => flushPendingStoryEvents(), 160);
+            }
+          }
+        }
       });
     });
 
@@ -4202,18 +6026,49 @@
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
-        ["present-modal", "hint-modal", "lightbox-modal", "reconstruction-modal"].forEach((id) => {
-          document.getElementById(id).classList.add("hidden");
+        const storyWasOpen = !document.getElementById("story-event-modal").classList.contains("hidden");
+        ["present-modal", "hint-modal", "lightbox-modal", "reconstruction-modal", "story-event-modal"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.classList.add("hidden");
         });
+        if (storyWasOpen) {
+          refreshActiveView();
+          if (state.pendingStoryEvents && state.pendingStoryEvents.length > 0) {
+            setTimeout(() => flushPendingStoryEvents(), 160);
+          }
+        }
         if (state.started) {
           document.getElementById("catalog-overlay").classList.add("hidden");
         }
         return;
       }
 
-      // Підтримка введення коду iPhone з фізичної клавіатури
+      // Підтримка введення коду iPhone та перемикання кімнат із клавіатури
       const activeTag = document.activeElement && document.activeElement.tagName;
       if (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") return;
+      const anyModalOpen = [
+        "present-modal",
+        "hint-modal",
+        "lightbox-modal",
+        "reconstruction-modal",
+        "story-event-modal",
+        "ending-modal",
+        "prologue-overlay",
+        "catalog-overlay"
+      ].some((id) => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains("hidden");
+      });
+      if (!anyModalOpen && state.activeTab === "apartment") {
+        if (e.key === "ArrowLeft") {
+          stepRoom(-1);
+          return;
+        }
+        if (e.key === "ArrowRight") {
+          stepRoom(1);
+          return;
+        }
+      }
       if (state.activeTab === "phone" && !state.phonePasscodeUnlocked && lockStep === "passcode") {
         if (/^[0-9]$/.test(e.key)) {
           handleLockPinKey(e.key);
@@ -4224,7 +6079,7 @@
     });
 
     updateCounters();
-    switchTab(state.activeTab || "apartment");
+    switchTab(state.activeTab || "map");
   }
 
   init();

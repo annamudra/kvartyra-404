@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Квартира 404" />
-  <meta name="description" content="Квартира № 404 — дорослий інтерактивний детектив у браузері. Зникнення журналістки, її резервний iPhone, камери спостереження, голосові й 5 фіналів." />
+  <meta name="description" content="Квартира № 404 — дорослий інтерактивний детектив у браузері. Зникнення журналістки, її резервний iPhone, камери спостереження, голосові та живі наслідки твоїх рішень." />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://annamudra.github.io/kvartyra-404/" />
   <meta property="og:title" content="Квартира № 404 — Інтерактивна детективна справа" />
@@ -25,7 +25,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="style.css?v=26" />
+  <link rel="stylesheet" href="style.css?v=41" />
 </head>
 <body>
   <div class="bg-atmosphere" aria-hidden="true"></div>
@@ -83,7 +83,7 @@
               📄 Прочитати рапорт поліції →
             </button>
             <button class="btn btn-secondary btn-sm js-enter-apartment" type="button">
-              Одразу у квартиру
+              Одразу на карту
             </button>
           </div>
           <div class="prologue-time" style="margin-top:10px;">Орієнтовний час: 20–40 хв · Озвучені голосові · Автозбереження</div>
@@ -143,7 +143,7 @@
             ← Назад до посилки
           </button>
           <button id="start-case-btn" class="btn btn-primary btn-lg js-enter-apartment" type="button">
-            🔑 Увійти у квартиру № 404
+            🗺️ Відкрити карту справи № 404
           </button>
         </div>
       </div>
@@ -164,15 +164,9 @@
       </div>
 
       <nav class="desktop-nav" aria-label="Розділи розслідування">
-        <button class="nav-tab active" data-tab="apartment" type="button">
-          <span class="nav-ico">🏠</span><span>Квартира</span>
-        </button>
-        <button class="nav-tab" data-tab="phone" type="button">
-          <span class="nav-ico">📱</span><span>Телефон</span>
-          <span id="phone-badge" class="nav-badge hidden">!</span>
-        </button>
-        <button class="nav-tab" data-tab="surveillance" type="button">
-          <span class="nav-ico">📹</span><span>Камери</span>
+        <button class="nav-tab active" data-tab="map" type="button">
+          <span class="nav-ico">🗺️</span><span>Карта Києва</span>
+          <span id="map-badge" class="nav-badge nav-badge-amber hidden">N</span>
         </button>
         <button class="nav-tab" data-tab="interrogations" type="button">
           <span class="nav-ico">🗣️</span><span>Допити</span>
@@ -203,8 +197,8 @@
     </header>
 
     <main class="main-content">
-      <!-- ВКЛАДКА 1: КВАРТИРА № 404 -->
-      <section id="tab-apartment" class="tab-panel active" aria-label="Огляд квартири № 404">
+      <!-- ЛОКАЦІЯ З КАРТИ: КВАРТИРА № 404 -->
+      <section id="tab-apartment" class="tab-panel" aria-label="Огляд квартири № 404">
         <div class="panel-header">
           <div>
             <span class="eyebrow">ОГЛЯД МІСЦЯ ПОДІЇ · ЖК «БЕРКОВЕЦЬКИЙ ДВІР», 4-Й ПОВЕРХ</span>
@@ -217,10 +211,11 @@
             <button id="flashlight-btn" class="btn btn-secondary btn-sm" type="button" title="Коротко підблиснути неперевірені місця в цій кімнаті на 2 секунди">
               🔦 Ліхтарик
             </button>
+            <button class="btn btn-secondary btn-sm js-back-to-map" type="button">
+              ← 🗺️ На карту
+            </button>
           </div>
         </div>
-
-        <div id="room-nav-bar" class="room-nav-bar" role="tablist" aria-label="Кімнати квартири № 404"></div>
 
         <div class="apartment-layout">
           <div class="scene-stage">
@@ -228,6 +223,7 @@
               <img id="apartment-scene-img" src="assets/apartment-scene.jpg" alt="Інтер’єр квартири № 404 вночі" class="scene-img" />
               <div id="scene-room-hud" class="scene-room-hud" aria-hidden="true"></div>
               <div id="hotspots-layer" class="hotspots-layer"></div>
+              <div id="scene-nav-arrows" class="scene-nav-arrows" aria-label="Перехід між кімнатами"></div>
             </div>
             <div id="scene-feedback" class="scene-feedback" aria-live="polite"></div>
             <div id="zone-quick-bar" class="zone-quick-bar" aria-label="Знайдені зони кімнати"></div>
@@ -237,21 +233,257 @@
             <div class="inspector-placeholder">
               <div class="placeholder-icon">🔦</div>
               <h3>Оглянь кімнату</h3>
-              <p>Досліджуй квартиру очима детектива: натискай прямо на предмети інтер’єру на фото — папери, техніку, меблі, двері та передпокій.</p>
+              <p>Оглянь квартиру очима детектива: уважно досліджуй кімнати на фото, шукаючи деталі, які залишилися після тієї ночі.</p>
               <div class="mini-tip">Рапорт поліції № 404/11 та записка з коробки вже у твоєму Блокноті (🔎 вгорі). Якщо застрягнеш у кімнаті — скористайся кнопкою «🔦 Ліхтарик».</div>
             </div>
           </aside>
         </div>
       </section>
 
-      <!-- ВКЛАДКА 2: ВІРТУАЛЬНИЙ СМАРТФОН СОЛОМІЇ -->
+      <!-- ГОЛОВНЕ ВІКНО: НІЧНА КАРТА КИЄВА -->
+      <section id="tab-map" class="tab-panel active" aria-label="Нічна карта Києва та переміщення до локацій і персонажів">
+        <div class="panel-header map-panel-header">
+          <div>
+            <span class="eyebrow">ОПЕРАТИВНА КАРТА КИЄВА · ГОЛОВНИЙ ПУЛЬТ РОЗСЛІДУВАННЯ</span>
+            <h2>Карта справи</h2>
+          </div>
+          <div class="map-header-controls">
+            <div id="map-current-pill" class="map-current-pill" title="Твоя поточна локація на карті">
+              <span class="map-live-dot" aria-hidden="true"></span>
+              <span id="map-current-label">Зараз: Офіс детектива</span>
+            </div>
+            <label class="map-auto-toggle" title="Автоматично відкривати локацію або допит після прибуття">
+              <input type="checkbox" id="map-auto-enter-toggle" checked />
+              <span>Авто-вхід</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="city-map-layout">
+          <div class="city-map-stage">
+            <div id="city-map-wrap" class="city-map-canvas-wrap">
+              <svg id="city-map-svg" class="city-map-svg" viewBox="0 0 1000 640" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Стилізована нічна карта Києва з локаціями справи">
+                <defs>
+                  <radialGradient id="mapBgGlow" cx="44%" cy="46%" r="65%">
+                    <stop offset="0%" stop-color="#141e32" />
+                    <stop offset="55%" stop-color="#0b111d" />
+                    <stop offset="100%" stop-color="#060910" />
+                  </radialGradient>
+                  <linearGradient id="dniproGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#0c213a" />
+                    <stop offset="50%" stop-color="#123154" />
+                    <stop offset="100%" stop-color="#0a1c33" />
+                  </linearGradient>
+                  <pattern id="tacticalGrid" width="40" height="40" patternUnits="userSpaceOnUse">
+                    <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(148, 178, 224, 0.055)" stroke-width="1" />
+                  </pattern>
+                  <filter id="amberGlow" x="-30%" y="-30%" width="160%" height="160%">
+                    <feGaussianBlur stdDeviation="4" result="blur" />
+                    <feMerge>
+                      <feMergeNode in="blur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+                  <filter id="crimsonGlow" x="-30%" y="-30%" width="160%" height="160%">
+                    <feGaussianBlur stdDeviation="3.5" result="blur" />
+                    <feMerge>
+                      <feMergeNode in="blur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+                </defs>
+
+                <!-- Базова підкладка й тактична сітка -->
+                <rect x="0" y="0" width="1000" height="640" fill="url(#mapBgGlow)" />
+                <rect x="0" y="0" width="1000" height="640" fill="url(#tacticalGrid)" />
+
+                <!-- Темні паркові масиви Києва -->
+                <g class="map-parks" fill="rgba(42, 92, 74, 0.16)" stroke="rgba(62, 207, 142, 0.12)" stroke-width="1">
+                  <path d="M 65 70 Q 175 40 280 90 Q 305 135 235 160 Q 130 170 70 130 Z" />
+                  <path d="M 190 270 Q 255 255 280 305 Q 245 345 185 320 Z" />
+                  <path d="M 555 280 Q 610 295 628 380 Q 600 445 550 405 Q 540 340 555 280 Z" />
+                  <path d="M 380 480 Q 490 465 535 555 Q 480 620 355 595 Q 325 535 380 480 Z" />
+                </g>
+
+                <!-- Квартальна забудова (тонкі другорядні лінії вулиць) -->
+                <g class="map-minor-streets" stroke="rgba(165, 188, 224, 0.08)" stroke-width="1.2" fill="none">
+                  <path d="M 110 120 L 295 165 M 120 185 L 330 225 M 165 110 L 145 265 M 215 115 L 205 260" />
+                  <path d="M 320 165 L 470 175 M 335 245 L 495 265 M 355 150 L 340 365 M 410 160 L 395 390" />
+                  <path d="M 480 155 L 590 190 M 495 185 L 580 245 M 510 140 L 560 250" />
+                  <path d="M 365 295 L 560 320 M 380 370 L 585 395 M 455 270 L 470 465 M 530 295 L 545 480" />
+                  <path d="M 490 430 L 625 450 M 510 470 L 635 495 M 555 395 L 570 535" />
+                  <path d="M 760 440 L 930 485 M 775 510 L 945 550 M 815 415 L 860 605 M 880 435 L 915 600" />
+                  <path d="M 725 140 L 930 180 M 750 250 L 950 285 M 805 115 L 845 365" />
+                </g>
+
+                <!-- Річка Дніпро + острови -->
+                <g class="map-river">
+                  <path d="M 592 -20 C 618 95, 650 185, 682 280 C 710 365, 688 455, 706 530 C 718 580, 745 620, 770 660"
+                        fill="none" stroke="rgba(88, 166, 255, 0.14)" stroke-width="86" stroke-linecap="round" />
+                  <path d="M 592 -20 C 618 95, 650 185, 682 280 C 710 365, 688 455, 706 530 C 718 580, 745 620, 770 660"
+                        fill="none" stroke="url(#dniproGrad)" stroke-width="62" stroke-linecap="round" />
+                  <path d="M 592 -20 C 618 95, 650 185, 682 280 C 710 365, 688 455, 706 530 C 718 580, 745 620, 770 660"
+                        fill="none" stroke="rgba(120, 190, 255, 0.22)" stroke-width="1.4" stroke-dasharray="7 9" />
+                  <path d="M 628 118 Q 652 145 668 212 Q 652 248 634 224 Q 618 175 628 118 Z"
+                        fill="#101d28" stroke="rgba(88, 166, 255, 0.24)" stroke-width="1.2" />
+                  <path d="M 678 292 Q 702 315 700 370 Q 682 390 672 355 Q 666 320 678 292 Z"
+                        fill="#101d28" stroke="rgba(88, 166, 255, 0.22)" stroke-width="1.2" />
+                </g>
+
+                <!-- Мости через Дніпро -->
+                <g class="map-bridges" stroke="rgba(220, 232, 250, 0.34)" stroke-width="3.2" stroke-linecap="round">
+                  <line x1="560" y1="88" x2="682" y2="96" />
+                  <line x1="628" y1="298" x2="736" y2="306" />
+                  <line x1="636" y1="398" x2="742" y2="410" />
+                  <line x1="640" y1="500" x2="740" y2="518" stroke="rgba(230, 170, 62, 0.45)" stroke-width="4" />
+                </g>
+
+                <!-- Головні магістралі (поєднують вузли дорожнього графа) -->
+                <g class="map-roads" fill="none" stroke="rgba(186, 206, 238, 0.22)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M 12 432 L 90 405 L 211 318 L 415 345 L 515 350" />
+                  <path d="M 90 405 L 315 492 L 595 470" />
+                  <path d="M 211 318 L 315 492 L 415 345" />
+                  <path d="M 140 152 L 211 318" />
+                  <path d="M 140 152 L 385 200 L 545 175" />
+                  <path d="M 282 186 L 211 318" />
+                  <path d="M 282 186 L 385 200" />
+                  <path d="M 385 200 L 415 345" />
+                  <path d="M 545 175 L 515 350" />
+                  <path d="M 545 175 L 605 300 L 640 500" />
+                  <path d="M 515 350 L 605 300" />
+                  <path d="M 515 350 L 595 470 L 605 300" />
+                  <path d="M 595 470 L 640 500 L 740 518 L 855 525 L 968 565" />
+                </g>
+
+                <!-- Виділений компактний контур ЖК «Берковецький Двір» (кв. 404, кв. 405 і компактна кнопка камер внизу) -->
+                <g class="map-complex-zone">
+                  <rect x="82" y="84" width="258" height="234" rx="22"
+                        fill="rgba(230, 170, 62, 0.045)" stroke="rgba(230, 170, 62, 0.28)"
+                        stroke-width="1.3" stroke-dasharray="5 4" />
+                  <line x1="140" y1="152" x2="282" y2="186" class="map-daryna-link"
+                        stroke="rgba(230, 170, 62, 0.55)" stroke-width="2.4" stroke-dasharray="3 3" />
+                  <text x="211" y="70" text-anchor="middle" class="map-complex-label">ЖК «БЕРКОВЕЦЬКИЙ ДВІР»</text>
+                </g>
+
+                <!-- Картографічні підписи районів та орієнтирів -->
+                <g class="map-labels" pointer-events="none">
+                  <text x="385" y="162" text-anchor="middle" class="map-district">ЛУК’ЯНІВКА</text>
+                  <text x="545" y="108" text-anchor="middle" class="map-district">ПОДІЛ</text>
+                  <text x="425" y="286" text-anchor="middle" class="map-district">ЗОЛОТІ ВОРОТА · ЦЕНТР</text>
+                  <text x="595" y="558" text-anchor="middle" class="map-district">ПЕЧЕРСЬК</text>
+                  <text x="315" y="566" text-anchor="middle" class="map-district">СОЛОМ’ЯНКА</text>
+                  <text x="865" y="472" text-anchor="middle" class="map-district">ОСОКОРКИ</text>
+                  <text x="840" y="242" text-anchor="middle" class="map-district dim">ЛІВИЙ БЕРЕГ</text>
+                  <text x="112" y="468" text-anchor="middle" class="map-road-tag">← ТРАСА М06 (НА ЖИТОМИР)</text>
+                  <text x="702" y="550" text-anchor="middle" class="map-road-tag amber">ПІВДЕННИЙ МІСТ</text>
+                  <text x="678" y="255" text-anchor="middle" class="map-river-label" transform="rotate(72 678 255)">Р. ДНІПРО</text>
+                  <circle cx="378" cy="430" r="3" fill="rgba(152, 164, 184, 0.5)" />
+                  <text x="378" y="446" text-anchor="middle" class="map-landmark">Вокзал Київ-Пас.</text>
+                </g>
+
+                <!-- Компас і координати -->
+                <g class="map-compass" transform="translate(944, 62)" pointer-events="none">
+                  <circle cx="0" cy="0" r="18" fill="rgba(8, 11, 17, 0.68)" stroke="rgba(255, 255, 255, 0.14)" stroke-width="1" />
+                  <polygon points="0,-13 3.5,-2 0,-4.5 -3.5,-2" fill="#e6aa3e" />
+                  <polygon points="0,13 3.5,2 0,4.5 -3.5,2" fill="rgba(255, 255, 255, 0.28)" />
+                  <text x="0" y="-23" text-anchor="middle" class="map-compass-n">N</text>
+                </g>
+                <text x="20" y="622" class="map-coords" pointer-events="none">50°27′00″N 30°31′24″E · КИЇВ · ОПЕРАТИВНИЙ РЕЖИМ</text>
+
+                <!-- Динамічні шари для слідів доказів та маршруту детектива -->
+                <g id="map-clue-tracks"></g>
+                <g id="map-route-layer"></g>
+              </svg>
+
+              <!-- HTML-шар інтерактивних пінів (чіткі портрети, бейджі NEW, статус) -->
+              <div id="map-pins-layer" class="map-pins-layer"></div>
+
+              <!-- Анімований маркер детектива -->
+              <div id="map-detective-marker" class="map-detective-marker" aria-hidden="true">
+                <span class="detective-pulse"></span>
+                <span class="detective-cone"></span>
+                <span class="detective-badge">🕵️</span>
+              </div>
+
+              <!-- HUD переїзду під час руху -->
+              <div id="map-travel-hud" class="map-travel-hud hidden" aria-live="polite">
+                <div class="travel-hud-top">
+                  <span id="map-travel-text" class="travel-hud-text">🚗 Прямуємо до локації...</span>
+                  <button id="map-skip-travel-btn" class="travel-skip-btn" type="button">Пропустити →</button>
+                </div>
+                <div class="travel-progress-track">
+                  <div id="map-travel-bar" class="travel-progress-bar"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="map-legend-bar">
+              <span><i class="legend-dot dot-detective"></i> Ти зараз</span>
+              <span><i class="legend-dot dot-place"></i> Офіс / Квартира / Камери</span>
+              <span><i class="legend-dot dot-suspect"></i> Підозрюваний (допит)</span>
+              <span><i class="legend-dot dot-clue"></i> Відкриті сліди</span>
+            </div>
+          </div>
+
+          <aside class="map-sidebar">
+            <div id="map-inspector" class="map-inspector-card"></div>
+
+            <div class="map-roster-card">
+              <div class="map-roster-head">
+                <span>ТОЧКИ НА КАРТІ</span>
+                <span id="map-visited-count" class="muted">1 / 5</span>
+              </div>
+              <div id="map-roster-list" class="map-roster-list"></div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ЛОКАЦІЯ З КАРТИ: ТВІЙ ОФІС ДЕТЕКТИВА (ДЕ ЛЕЖИТЬ ТЕЛЕФОН) -->
+      <section id="tab-office" class="tab-panel" aria-label="Твій офіс детектива">
+        <div class="panel-header">
+          <div>
+            <span class="eyebrow">ТВІЙ КАБІНЕТ · СОЛОМ’ЯНКА · НІЧ РОЗСЛІДУВАННЯ</span>
+            <h2>Офіс детектива</h2>
+          </div>
+          <div class="interrogation-header-actions">
+            <button id="office-open-phone-btn" class="btn btn-primary btn-sm" type="button">
+              📱 Взяти резервний iPhone
+            </button>
+            <button class="btn btn-secondary btn-sm js-back-to-map" type="button">
+              ← 🗺️ На карту Києва
+            </button>
+          </div>
+        </div>
+
+        <div class="apartment-layout office-layout">
+          <div class="scene-stage">
+            <div class="scene-image-wrap office-scene-wrap" id="office-scene-wrap">
+              <img src="assets/room-office.svg" alt="Нічний офіс детектива: стіл із коробкою, резервним iPhone, рапортом поліції та дошкою розслідування" class="scene-img" />
+              <div id="office-hotspots-layer" class="office-hotspots-layer"></div>
+            </div>
+            <div id="office-quick-bar" class="office-quick-bar" aria-label="Предмети на робочому столі"></div>
+          </div>
+
+          <aside id="office-inspector" class="inspector-card office-inspector"></aside>
+        </div>
+      </section>
+
+      <!-- ЛОКАЦІЯ З ОФІСУ: ВІРТУАЛЬНИЙ СМАРТФОН СОЛОМІЇ -->
       <section id="tab-phone" class="tab-panel" aria-label="Резервний смартфон Соломії">
         <div class="panel-header">
           <div>
-            <span class="eyebrow">РЕЧОВИЙ ДОКАЗ · ЗНАЙДЕНО В АНОНІМНІЙ ПОСИЛЦІ</span>
+            <span class="eyebrow">ОФІС ДЕТЕКТИВА · РОБОЧИЙ СТІЛ · РЕЧОВИЙ ДОКАЗ</span>
             <h2>Резервний смартфон Соломії</h2>
           </div>
-          <div class="panel-subnote">Перевіряй чати, слухай голосові повідомлення, збільшуй документи та зламуй Сейф нотаток.</div>
+          <div class="interrogation-header-actions">
+            <button class="btn btn-secondary btn-sm js-back-to-office" type="button">
+              ← 🕵️ До офісу
+            </button>
+            <button class="btn btn-secondary btn-sm js-back-to-map" type="button">
+              🗺️ На карту
+            </button>
+          </div>
         </div>
 
         <div class="phone-stage">
@@ -298,16 +530,21 @@
         </div>
       </section>
 
-      <!-- ВКЛАДКА 3: КАМЕРИ Й МАТЕРІАЛИ СПРАВИ -->
+      <!-- ЛОКАЦІЯ З КАРТИ: КАМЕРИ Й МАТЕРІАЛИ СПРАВИ -->
       <section id="tab-surveillance" class="tab-panel" aria-label="Камери спостереження та матеріали об’єкта">
         <div class="panel-header">
           <div>
-            <span class="eyebrow">ВІДЕОНАГЛЯД ЖК ТА ОБЛІК АВТОТРАНСПОРТУ</span>
+            <span class="eyebrow">КПП ЖК «БЕРКОВЕЦЬКИЙ ДВІР» · ВІДЕОНАГЛЯД ТА ПАРКІНГ</span>
             <h2>Камери й матеріали справи</h2>
           </div>
-          <button id="toggle-compare-btn" class="btn btn-secondary" type="button">
-            ⚖️ Порівняти 2 кадри поруч
-          </button>
+          <div class="interrogation-header-actions">
+            <button id="toggle-compare-btn" class="btn btn-secondary btn-sm" type="button">
+              ⚖️ Порівняти 2 кадри поруч
+            </button>
+            <button class="btn btn-secondary btn-sm js-back-to-map" type="button">
+              ← 🗺️ На карту Києва
+            </button>
+          </div>
         </div>
 
         <div id="weather-banner" class="info-banner"></div>
@@ -376,7 +613,12 @@
             <span class="eyebrow">РОЗМОВИ, ШКАЛА ТИСКУ ТА ПЕРЕХРЕСНІ ПИТАННЯ</span>
             <h2>Допити</h2>
           </div>
-          <div class="panel-subnote">Слідкуй за новими питаннями <strong>NEW</strong> та тисни «Пред’явити доказ», щоб зламати захист.</div>
+          <div class="interrogation-header-actions">
+            <span id="interrogation-location-chip" class="interrogation-loc-chip">📍 Поділ · вул. Сагайдачного, 24</span>
+            <button id="interrogation-back-map-btn" class="btn btn-secondary btn-sm" type="button">
+              🗺️ На карту Києва
+            </button>
+          </div>
         </div>
 
         <div id="suspect-selector" class="suspect-selector"></div>
@@ -466,11 +708,9 @@
 
     <!-- МОБІЛЬНА НИЖНЯ НАВІГАЦІЯ -->
     <nav class="mobile-nav" aria-label="Мобільна навігація">
-      <button class="mobile-tab active" data-tab="apartment" type="button"><span>🏠</span><small>Квартира</small></button>
-      <button class="mobile-tab" data-tab="phone" type="button"><span>📱</span><small>Телефон</small></button>
-      <button class="mobile-tab" data-tab="surveillance" type="button"><span>📹</span><small>Камери</small></button>
+      <button class="mobile-tab active" data-tab="map" type="button"><span>🗺️</span><small>Карта</small></button>
       <button class="mobile-tab" data-tab="interrogations" type="button"><span>🗣️</span><small>Допити</small></button>
-      <button class="mobile-tab" data-tab="notebook" type="button"><span>🧵</span><small>Дошка</small></button>
+      <button class="mobile-tab" data-tab="notebook" type="button"><span>🧵</span><small>Дошка і Фінал</small></button>
     </nav>
   </div>
 
@@ -484,6 +724,7 @@
         </div>
         <button id="close-present-modal" class="close-btn" type="button" aria-label="Закрити">✕</button>
       </div>
+      <div class="present-caution">💡 Обережно: деякі чужі докази можуть підштовхнути підозрюваного до несподіваних дій за твоєю спиною.</div>
       <div id="present-filters" class="filter-chips present-filters"></div>
       <div id="present-evidence-list" class="present-grid"></div>
     </div>
@@ -538,10 +779,17 @@
     </div>
   </div>
 
+  <!-- МОДАЛКА ЖИВОГО ПОВОРОТУ СПРАВИ (НАСЛІДКИ РІШЕНЬ) -->
+  <div id="story-event-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="story-event-title">
+    <div class="modal-box story-event-box">
+      <div id="story-event-content"></div>
+    </div>
+  </div>
+
   <!-- СПОВІЩЕННЯ ПРО НОВИЙ ДОКАЗ (TOAST) -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script src="data.js?v=26"></script>
-  <script src="app.js?v=26"></script>
+  <script src="data.js?v=41"></script>
+  <script src="app.js?v=41"></script>
 </body>
 </html>
