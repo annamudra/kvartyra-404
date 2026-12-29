@@ -1,9 +1,9 @@
 // ============================================================================
-// «КВАРТИРА № 404» v3.4.0 — Рушій гри (карта Києва, офіс, iPhone, CCTV, допити)
+// «КВАРТИРА № 404» v3.5.0 — Рушій гри (карта Києва, офіс, iPhone, CCTV, допити)
 // ============================================================================
 
 (function () {
-  const APP_VERSION = "3.4.0";
+  const APP_VERSION = "3.5.0";
   const DATA = window.CASE_DATA;
   // Стабільний ключ збережень у localStorage — не змінювати без міграції, щоб не втратити прогрес гравців
   const STORAGE_KEY = "kvartyra404_save_v2";
@@ -623,7 +623,7 @@
         <span class="story-event-counter">Поворот ${countNow} / ${totalEvents}</span>
       </div>
       <div class="story-event-sender-row">
-        <img src="${ev.portrait}" alt="${escapeHtml(ev.sender)}" class="story-event-avatar" />
+        <img loading="lazy" decoding="async" src="${ev.portrait}" alt="${escapeHtml(ev.sender)}" class="story-event-avatar" />
         <div>
           <div class="story-event-sender">${escapeHtml(ev.sender)}</div>
           <h3 id="story-event-title" class="story-event-title">${escapeHtml(ev.title)}</h3>
@@ -1744,7 +1744,7 @@
           `;
         }
 
-        let orbInner = `<img src="${loc.image}" alt="${escapeHtml(loc.title)}" />`;
+        let orbInner = `<img loading="lazy" decoding="async" src="${loc.image}" alt="${escapeHtml(loc.title)}" />`;
         if (loc.type === "clue_poi") {
           orbInner = `<span>${loc.icon}</span>`;
         } else if (loc.type === "phone") {
@@ -1922,7 +1922,7 @@
 
     box.innerHTML = `
       <div class="map-insp-hero">
-        <img src="${loc.image}" alt="${escapeHtml(loc.title)}" />
+        <img loading="lazy" decoding="async" src="${loc.image}" alt="${escapeHtml(loc.title)}" />
         <div class="map-insp-hero-badges">
           <span class="map-chip">${escapeHtml(loc.district)}</span>
           ${rightChip}
@@ -2003,7 +2003,7 @@
           sub = `Камери та паркінг · ${sProg.found}/${sProg.total}`;
         }
 
-        let thumb = `<img src="${loc.image}" alt="" class="map-roster-thumb" />`;
+        let thumb = `<img loading="lazy" decoding="async" src="${loc.image}" alt="" class="map-roster-thumb" />`;
         if (loc.type === "clue_poi") {
           thumb = `<span class="map-roster-ico">${loc.icon}</span>`;
         } else if (loc.type === "phone") {
@@ -2126,8 +2126,8 @@
         title: "Резервний iPhone Соломії",
         eyebrow: "РЕЧОВИЙ ДОКАЗ · ПІД НАСТІЛЬНОЮ ЛАМПОЮ",
         text: state.phonePasscodeUnlocked
-          ? `Смартфон розблоковано. Зібрано ${pProg.found} із ${pProg.total} зачіпок (чати, голосові, фото, «Розумний дім» і Сейф нотаток).`
-          : "Старий резервний iPhone SE Соломії з анонімної коробки. Екран просить 4-значний код допуску — підказка чекає у спальні квартири № 404 та в поліцейському рапорті.",
+          ? `Смартфон розблоковано. Зібрано ${pProg.found} із ${pProg.total} зачіпок (Повідомлення, голосові, Фото, «Дім» і Нотатки).`
+          : "Старий резервний iPhone SE Соломії з анонімної коробки. Екран заблоковано 4-значним кодом допуску.",
         primaryLabel: "📱 Взяти смартфон у руки",
         onPrimary: () => {
           SFX.pinKey();
@@ -2642,7 +2642,7 @@
                     <span class="chat-unread-dot ${unread ? "" : "read"}"></span>
                     ${
                       c.avatar
-                        ? `<img src="${c.avatar}" alt="${escapeHtml(c.name)}" class="chat-avatar" />`
+                        ? `<img loading="lazy" decoding="async" src="${c.avatar}" alt="${escapeHtml(c.name)}" class="chat-avatar" />`
                         : `<div class="chat-avatar">${escapeHtml(c.initials || "?")}</div>`
                     }
                     <div class="chat-row-info">
@@ -2773,7 +2773,7 @@
           <div class="imsg-contact-center">
             ${
               chat.avatar
-                ? `<img src="${chat.avatar}" alt="${escapeHtml(chat.name)}" class="imsg-mini-avatar" />`
+                ? `<img loading="lazy" decoding="async" src="${chat.avatar}" alt="${escapeHtml(chat.name)}" class="imsg-mini-avatar" />`
                 : `<div class="imsg-mini-avatar">${escapeHtml(chat.initials || "?")}</div>`
             }
             <div class="imsg-contact-name">${escapeHtml(chat.name)} ›</div>
@@ -2907,7 +2907,7 @@
           <div class="ios-contact-sheet">
             ${
               call.avatar
-                ? `<img src="${call.avatar}" alt="${escapeHtml(call.name)}" class="contact-big-avatar" />`
+                ? `<img loading="lazy" decoding="async" src="${call.avatar}" alt="${escapeHtml(call.name)}" class="contact-big-avatar" />`
                 : `<div class="contact-big-avatar">${escapeHtml(call.initials || "?")}</div>`
             }
             <div class="contact-sheet-name">${escapeHtml(call.name)}</div>
@@ -3055,7 +3055,7 @@
                     (g) => `
                   <button class="ios-photo-tile" data-open-photo="${g.id}" type="button" title="${escapeHtml(g.title)}">
                     <div class="ios-tile-mini ${g.thumbClass}">
-                      ${g.thumbImg ? `<img src="${g.thumbImg}" alt="${escapeHtml(g.title)}" />` : ""}
+                      ${g.thumbImg ? `<img loading="lazy" decoding="async" src="${g.thumbImg}" alt="${escapeHtml(g.title)}" />` : ""}
                       <span class="ios-tile-date">${escapeHtml(g.date.split("·")[0].trim())}</span>
                     </div>
                   </button>
@@ -3476,7 +3476,7 @@
         collectEvidence(note.evidenceId, true);
         pinBuffer = "";
         saveState();
-        showToast("СЕЙФ РОЗБЛОКОВАНО", "Зашифровану нотатку додано в Блокнот!");
+        showToast("НОТАТКУ РОЗБЛОКОВАНО", "Захищений запис додано до Блокнота.");
         renderPhone();
       } else {
         SFX.pinError();
@@ -3605,7 +3605,7 @@
         const solved = f.analysis && hasEvidence(f.analysis.evidenceId);
         return `
           <button class="cctv-thumb-btn ${state.activeCctv === f.id ? "active" : ""}" data-cam="${f.id}" type="button">
-            <img src="${f.image}" alt="Камера ${escapeHtml(f.time)}" />
+            <img loading="lazy" decoding="async" src="${f.image}" alt="Камера ${escapeHtml(f.time)}" />
             <div class="cctv-thumb-meta">
               <span>${escapeHtml(f.time)}</span>
               <span>${solved ? "✅" : ""}</span>
@@ -3734,7 +3734,7 @@
         (f, i) => `
         <div>
           <div class="cctv-screen">
-            <img src="${f.image}" alt="${escapeHtml(f.time)}" />
+            <img loading="lazy" decoding="async" src="${f.image}" alt="${escapeHtml(f.time)}" />
             <div class="cctv-hud-top">
               <span><span class="rec-dot">●</span> ${escapeHtml(f.camera)}</span>
               <span>${escapeHtml(f.time)}</span>
@@ -3795,7 +3795,7 @@
         return `
           <button class="suspect-tab ${state.activeSuspect === s.id ? "active" : ""}" data-suspect="${s.id}" type="button">
             ${dotHtml}
-            <img src="${s.portrait}" alt="${escapeHtml(s.name)}" />
+            <img loading="lazy" decoding="async" src="${s.portrait}" alt="${escapeHtml(s.name)}" />
             <div>
               <div class="suspect-tab-name">${escapeHtml(s.name)}</div>
               <div class="suspect-tab-meta">${escapeHtml(s.height)} · ${s.age} р.</div>
@@ -3874,7 +3874,7 @@
     const dossier = document.getElementById("suspect-dossier");
     dossier.innerHTML = `
       <div class="dossier-portrait-wrap" id="dossier-zoom-btn" title="Відкрити портрет">
-        <img src="${suspect.portrait}" alt="${escapeHtml(suspect.name)}" class="dossier-portrait" />
+        <img loading="lazy" decoding="async" src="${suspect.portrait}" alt="${escapeHtml(suspect.name)}" class="dossier-portrait" />
       </div>
       <div class="dossier-body">
         <h3>${escapeHtml(suspect.name)}</h3>
@@ -4029,15 +4029,15 @@
 
   function getPresentThumbHtml(ev) {
     const map = {
-      ev_chat_marko: `<img src="assets/portrait-marko.jpg" alt="" class="present-thumb-img" />`,
-      ev_chat_olena_sms: `<img src="assets/portrait-olena.jpg" alt="" class="present-thumb-img" />`,
-      ev_chat_daryna: `<img src="assets/portrait-daryna.jpg" alt="" class="present-thumb-img" />`,
-      ev_olena_alibi: `<img src="assets/portrait-olena.jpg" alt="" class="present-thumb-img" />`,
-      ev_dvr_log: `<img src="assets/portrait-roman.jpg" alt="" class="present-thumb-img" />`,
-      ev_traffic_cam: `<img src="assets/portrait-roman.jpg" alt="" class="present-thumb-img" />`,
-      ev_cctv_impostor: `<img src="assets/cctv-0042.jpg" alt="" class="present-thumb-img" />`,
-      ev_cctv_fake: `<img src="assets/cctv-2214.jpg" alt="" class="present-thumb-img" />`,
-      ev_gallery_clues: `<img src="assets/photo-restaurant.jpg" alt="" class="present-thumb-img" />`
+      ev_chat_marko: `<img loading="lazy" decoding="async" src="assets/portrait-marko.jpg" alt="" class="present-thumb-img" />`,
+      ev_chat_olena_sms: `<img loading="lazy" decoding="async" src="assets/portrait-olena.jpg" alt="" class="present-thumb-img" />`,
+      ev_chat_daryna: `<img loading="lazy" decoding="async" src="assets/portrait-daryna.jpg" alt="" class="present-thumb-img" />`,
+      ev_olena_alibi: `<img loading="lazy" decoding="async" src="assets/portrait-olena.jpg" alt="" class="present-thumb-img" />`,
+      ev_dvr_log: `<img loading="lazy" decoding="async" src="assets/portrait-roman.jpg" alt="" class="present-thumb-img" />`,
+      ev_traffic_cam: `<img loading="lazy" decoding="async" src="assets/portrait-roman.jpg" alt="" class="present-thumb-img" />`,
+      ev_cctv_impostor: `<img loading="lazy" decoding="async" src="assets/cctv-0042.jpg" alt="" class="present-thumb-img" />`,
+      ev_cctv_fake: `<img loading="lazy" decoding="async" src="assets/cctv-2214.jpg" alt="" class="present-thumb-img" />`,
+      ev_gallery_clues: `<img loading="lazy" decoding="async" src="assets/photo-restaurant.jpg" alt="" class="present-thumb-img" />`
     };
     return map[ev.id] || `<span class="present-thumb-ico">${ev.icon}</span>`;
   }
@@ -4401,7 +4401,7 @@
       case "ev_chat_marko":
         return `
           <div class="ev-preview ev-prev-chat">
-            <img src="assets/portrait-marko.jpg" alt="Марко Дорош" class="ev-prev-avatar" />
+            <img loading="lazy" decoding="async" src="assets/portrait-marko.jpg" alt="Марко Дорош" class="ev-prev-avatar" />
             <div class="ev-prev-chat-body">
               <div class="ev-prev-chat-name">Марко Дорош <span>13–14.11</span></div>
               <div class="ev-prev-bubble">«Прийду завтра о 21:40. Тільки нікому ні слова…»</div>
@@ -4412,7 +4412,7 @@
       case "ev_chat_olena_sms":
         return `
           <div class="ev-preview ev-prev-chat">
-            <img src="assets/portrait-olena.jpg" alt="Олена Савченко" class="ev-prev-avatar" />
+            <img loading="lazy" decoding="async" src="assets/portrait-olena.jpg" alt="Олена Савченко" class="ev-prev-avatar" />
             <div class="ev-prev-chat-body">
               <div class="ev-prev-chat-name">Лєна (Редакція) <span>12–14.11</span></div>
               <div class="ev-prev-bubble">«Дай мені 48 годин, я тягну час і рятую редакцію.»</div>
@@ -4423,7 +4423,7 @@
       case "ev_chat_daryna":
         return `
           <div class="ev-preview ev-prev-chat">
-            <img src="assets/portrait-daryna.jpg" alt="Дарина Коваль" class="ev-prev-avatar" />
+            <img loading="lazy" decoding="async" src="assets/portrait-daryna.jpg" alt="Дарина Коваль" class="ev-prev-avatar" />
             <div class="ev-prev-chat-body">
               <div class="ev-prev-chat-name">Дарина (кв. 405) <span>5–14.11</span></div>
               <div class="ev-prev-bubble">«Запускаємо “План В”. Зайдеш о 22:25…»</div>
@@ -4442,7 +4442,7 @@
       case "ev_gallery_clues":
         return `
           <div class="ev-preview ev-prev-photo">
-            <img src="assets/photo-restaurant.jpg" alt="Знімок біля ресторану" class="ev-prev-bg-img" />
+            <img loading="lazy" decoding="async" src="assets/photo-restaurant.jpg" alt="Знімок біля ресторану" class="ev-prev-bg-img" />
             <div class="ev-prev-photo-scrim"></div>
             <div class="ev-prev-photo-top"><span>🖼️ АРХІВ iPHONE</span><span>3 ЗНІМКИ</span></div>
             <div class="ev-prev-photo-chips"><span>🏥 Травма 13.11</span><span>📐 S-4827</span><span>🍽️ Прага</span></div>
@@ -4467,7 +4467,7 @@
       case "ev_cctv_impostor":
         return `
           <div class="ev-preview ev-prev-cctv">
-            <img src="assets/cctv-0042.jpg" alt="Камера 00:42" class="ev-prev-bg-img" />
+            <img loading="lazy" decoding="async" src="assets/cctv-0042.jpg" alt="Камера 00:42" class="ev-prev-bg-img" />
             <div class="ev-prev-cctv-scan"></div>
             <div class="ev-prev-cctv-hud">
               <span class="cctv-rec">● REC 00:42:19</span>
@@ -4479,7 +4479,7 @@
       case "ev_cctv_fake":
         return `
           <div class="ev-preview ev-prev-cctv">
-            <img src="assets/cctv-2214.jpg" alt="Камера 22:14" class="ev-prev-bg-img" />
+            <img loading="lazy" decoding="async" src="assets/cctv-2214.jpg" alt="Камера 22:14" class="ev-prev-bg-img" />
             <div class="ev-prev-cctv-scan"></div>
             <div class="ev-prev-cctv-hud">
               <span class="cctv-rec danger">● ПІДРОБКА 22:14</span>
@@ -4499,7 +4499,7 @@
       case "ev_olena_alibi":
         return `
           <div class="ev-preview ev-prev-chat interro">
-            <img src="assets/portrait-olena.jpg" alt="Олена Савченко" class="ev-prev-avatar" />
+            <img loading="lazy" decoding="async" src="assets/portrait-olena.jpg" alt="Олена Савченко" class="ev-prev-avatar" />
             <div class="ev-prev-chat-body">
               <div class="ev-prev-chat-name">АЗС OKKO · Квитанція <span>15.11 · 00:28</span></div>
               <div class="ev-prev-bubble">42-й км Житомирської траси · Залізне алібі</div>
@@ -4510,7 +4510,7 @@
       case "ev_dvr_log":
         return `
           <div class="ev-preview ev-prev-chat interro">
-            <img src="assets/portrait-roman.jpg" alt="Роман Кривоніс" class="ev-prev-avatar" />
+            <img loading="lazy" decoding="async" src="assets/portrait-roman.jpg" alt="Роман Кривоніс" class="ev-prev-avatar" />
             <div class="ev-prev-chat-body">
               <div class="ev-prev-chat-name">Сервер камер ЖК <span>14.11 · 22:09:44</span></div>
               <div class="ev-prev-bubble mono">LOGIN contractor_net_04 → LOOP CAM_01</div>
@@ -4521,7 +4521,7 @@
       case "ev_traffic_cam":
         return `
           <div class="ev-preview ev-prev-chat interro">
-            <img src="assets/portrait-roman.jpg" alt="Роман Кривоніс" class="ev-prev-avatar" />
+            <img loading="lazy" decoding="async" src="assets/portrait-roman.jpg" alt="Роман Кривоніс" class="ev-prev-avatar" />
             <div class="ev-prev-chat-body">
               <div class="ev-prev-chat-name">«Безпечне місто» <span>14 / 15 / 17.11</span></div>
               <div class="ev-prev-bubble">22:44 Південний міст → Осокорки (повтор ×2)</div>
@@ -4605,7 +4605,7 @@
         artifactBody = `
           <div class="doc-artifact ev-sheet-chat">
             <div class="ev-sheet-chat-head">
-              <img src="${chat.avatar}" alt="${escapeHtml(chat.name)}" class="ev-sheet-avatar" />
+              <img loading="lazy" decoding="async" src="${chat.avatar}" alt="${escapeHtml(chat.name)}" class="ev-sheet-avatar" />
               <div>
                 <strong>${escapeHtml(chat.name)}</strong>
                 <span>${escapeHtml(chat.subtitle)} · Витяг з iPhone Соломії</span>
@@ -4720,7 +4720,7 @@
         artifactBody = `
           <div class="ev-sheet-cctv">
             <div class="cctv-screen">
-              <img src="${frame.image}" alt="${escapeHtml(frame.caption)}" />
+              <img loading="lazy" decoding="async" src="${frame.image}" alt="${escapeHtml(frame.caption)}" />
               <div class="cctv-hud-top">
                 <span>${escapeHtml(frame.camera)}</span>
                 <span>● ${escapeHtml(frame.time)}</span>
@@ -5479,6 +5479,242 @@
     modal.classList.remove("hidden");
   }
 
+  function drawRoundedRectPath(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+
+  function drawDetectiveShareCard(canvas, payload) {
+    if (!canvas) return;
+    const W = 1200;
+    const H = 675;
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const accent =
+      payload.tone === "success"
+        ? "#3ecf8e"
+        : payload.tone === "warning"
+          ? "#e6aa3e"
+          : "#e05252";
+    const accentSoft =
+      payload.tone === "success"
+        ? "rgba(62, 207, 142, 0.16)"
+        : payload.tone === "warning"
+          ? "rgba(230, 170, 62, 0.18)"
+          : "rgba(224, 82, 82, 0.18)";
+
+    // 1. Фон: глибокий нео-нуар градієнт
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, "#080c14");
+    bg.addColorStop(0.55, "#0f1728");
+    bg.addColorStop(1, "#070a11");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // 2. Атмосферні плями світла
+    const glow1 = ctx.createRadialGradient(180, 120, 20, 180, 120, 420);
+    glow1.addColorStop(0, "rgba(230, 170, 62, 0.14)");
+    glow1.addColorStop(1, "rgba(230, 170, 62, 0)");
+    ctx.fillStyle = glow1;
+    ctx.fillRect(0, 0, W, H);
+
+    const glow2 = ctx.createRadialGradient(1020, 560, 20, 1020, 560, 440);
+    glow2.addColorStop(0, accentSoft);
+    glow2.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = glow2;
+    ctx.fillRect(0, 0, W, H);
+
+    // 3. Тактична сітка
+    ctx.strokeStyle = "rgba(148, 178, 224, 0.055)";
+    ctx.lineWidth = 1;
+    for (let x = 40; x < W; x += 40) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, H);
+      ctx.stroke();
+    }
+    for (let y = 40; y < H; y += 40) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+
+    // 4. Зовнішня рамка досьє
+    drawRoundedRectPath(ctx, 28, 28, W - 56, H - 56, 22);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.11)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    drawRoundedRectPath(ctx, 36, 36, W - 72, H - 72, 16);
+    ctx.strokeStyle = "rgba(230, 170, 62, 0.22)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // 5. Верхній рядок: бренд + статус без спойлерів
+    ctx.fillStyle = "#e6aa3e";
+    ctx.font = '600 18px "JetBrains Mono", monospace';
+    ctx.fillText("СЛІД · СПРАВА № 01 · КАРТКА ДЕТЕКТИВА", 68, 86);
+
+    drawRoundedRectPath(ctx, W - 266, 62, 198, 34, 17);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+    ctx.stroke();
+    ctx.fillStyle = "#cbd5e6";
+    ctx.font = '600 14px "JetBrains Mono", monospace';
+    ctx.textAlign = "center";
+    ctx.fillText("БЕЗ СПОЙЛЕРІВ", W - 167, 84);
+    ctx.textAlign = "left";
+
+    // 6. Заголовок і назва фіналу
+    ctx.fillStyle = "#f4f6fb";
+    ctx.font = '700 62px "Playfair Display", Georgia, serif';
+    ctx.fillText("Квартира № 404", 68, 166);
+
+    ctx.fillStyle = accent;
+    ctx.font = '600 24px "Inter", system-ui, sans-serif';
+    ctx.fillText(`${payload.endingTitle}  ·  ${payload.rankLabel}`, 68, 210);
+
+    if (payload.styleLineShort) {
+      ctx.fillStyle = "#9fb0cb";
+      ctx.font = '500 19px "Inter", system-ui, sans-serif';
+      ctx.fillText(payload.styleLineShort, 68, 244);
+    }
+
+    // 7. Повернутий штамп-печатка справа
+    ctx.save();
+    ctx.translate(970, 178);
+    ctx.rotate(-0.14);
+    drawRoundedRectPath(ctx, -142, -52, 284, 104, 14);
+    ctx.fillStyle = accentSoft;
+    ctx.fill();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+
+    drawRoundedRectPath(ctx, -133, -43, 266, 86, 9);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.2;
+    ctx.setLineDash([5, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = accent;
+    ctx.textAlign = "center";
+    ctx.font = '700 24px "JetBrains Mono", monospace';
+    const stampTop =
+      payload.endingKey === "true_ending"
+        ? "СПРАВУ ЗАКРИТО"
+        : payload.endingKey === "partial_truth"
+          ? "НАПІВПРАВДА"
+          : "ХИБНИЙ СЛІД";
+    ctx.fillText(stampTop, 0, -4);
+    ctx.font = '600 18px "JetBrains Mono", monospace';
+    ctx.fillStyle = "#f4f6fb";
+    ctx.fillText(`${payload.score} / ${payload.totalQs} ТОЧНІСТЬ`, 0, 26);
+    ctx.restore();
+    ctx.textAlign = "left";
+
+    // 8. 5 індикаторів вердикту (без спойлерів)
+    ctx.fillStyle = "#8a9ab5";
+    ctx.font = '600 14px "JetBrains Mono", monospace';
+    ctx.fillText("ВЕРДИКТ (5 ВИСНОВКІВ)", 68, 294);
+
+    payload.checks.forEach((ok, idx) => {
+      const bx = 68 + idx * 54;
+      const by = 308;
+      drawRoundedRectPath(ctx, bx, by, 44, 44, 10);
+      ctx.fillStyle = ok ? "rgba(62, 207, 142, 0.22)" : "rgba(224, 82, 82, 0.22)";
+      ctx.fill();
+      ctx.strokeStyle = ok ? "#3ecf8e" : "#e05252";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = ok ? "#a6f4cf" : "#ffb4b4";
+      ctx.font = '700 20px "JetBrains Mono", monospace';
+      ctx.textAlign = "center";
+      ctx.fillText(ok ? "✓" : "✕", bx + 22, by + 29);
+    });
+    ctx.textAlign = "left";
+
+    // 9. Сітка статистики (6 плашок, 3x2)
+    const stats = [
+      { label: "ЧАС РОЗСЛІДУВАННЯ", value: payload.timeStr },
+      { label: "ДОКАЗИ", value: `${payload.evFound} / ${payload.evTotal}` },
+      { label: "ЧЕРВОНІ НИТКИ", value: `${payload.linksFound} / ${payload.linksTotal}` },
+      { label: "ВИКРИТТЯ НА ДОПИТАХ", value: `${payload.breaksFound} / 9` },
+      { label: "ЖИВІ ПОВОРОТИ", value: `${payload.twistsFound} / ${payload.twistsTotal}` },
+      { label: "ПІДКАЗКИ", value: String(payload.hintsUsed) }
+    ];
+
+    const gridStartX = 68;
+    const gridStartY = 382;
+    const cellW = 340;
+    const cellH = 88;
+    const gapX = 22;
+    const gapY = 18;
+
+    stats.forEach((st, i) => {
+      const col = i % 3;
+      const row = Math.floor(i / 3);
+      const cx = gridStartX + col * (cellW + gapX);
+      const cy = gridStartY + row * (cellH + gapY);
+
+      drawRoundedRectPath(ctx, cx, cy, cellW, cellH, 14);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.042)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.09)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.fillStyle = "#8a9ab5";
+      ctx.font = '600 13px "JetBrains Mono", monospace';
+      ctx.fillText(st.label, cx + 20, cy + 32);
+
+      ctx.fillStyle = "#f4f6fb";
+      ctx.font = '700 28px "Inter", system-ui, sans-serif';
+      ctx.fillText(st.value, cx + 20, cy + 68);
+    });
+
+    // 10. Червона детективна нитка й футер
+    ctx.beginPath();
+    ctx.moveTo(68, 594);
+    ctx.quadraticCurveTo(600, 610, W - 68, 594);
+    ctx.strokeStyle = "rgba(224, 72, 72, 0.72)";
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    [68, W - 68].forEach((px) => {
+      ctx.beginPath();
+      ctx.arc(px, 594, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#e04848";
+      ctx.fill();
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+    });
+
+    ctx.fillStyle = "#9fb0cb";
+    ctx.font = '500 16px "JetBrains Mono", monospace';
+    ctx.fillText("annamudra.github.io/kvartyra-404", 68, 628);
+
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#e6aa3e";
+    ctx.font = '600 16px "Inter", system-ui, sans-serif';
+    ctx.fillText("Спробуй розкрити справу за один вечір →", W - 68, 628);
+    ctx.textAlign = "left";
+  }
+
   function evaluateVerdict() {
     if (flushPendingStoryEvents()) return;
 
@@ -5598,9 +5834,19 @@
         <div>Повороти: <strong>${activeTwists.length} / ${totalTwists}</strong></div>
       </div>
       <div class="share-card-box">
-        <div class="eyebrow" style="margin-bottom:6px;">КАРТКА РЕЗУЛЬТАТУ (БЕЗ СПОЙЛЕРІВ)</div>
-        <pre class="share-card-pre">${escapeHtml(shareText)}</pre>
-        <button id="copy-share-btn" class="btn btn-amber btn-sm" type="button">📋 Скопіювати результат без спойлерів</button>
+        <div class="eyebrow" style="margin-bottom:8px;">КАРТКА ДЕТЕКТИВА (БЕЗ СПОЙЛЕРІВ)</div>
+        <div class="share-canvas-wrap">
+          <canvas id="share-card-canvas" class="share-card-canvas" aria-label="Картка результату справи Квартира 404 без спойлерів"></canvas>
+        </div>
+        <div class="share-card-actions">
+          <button id="download-share-btn" class="btn btn-amber btn-sm" type="button">🖼️ Завантажити картку (PNG)</button>
+          <button id="native-share-btn" class="btn btn-primary btn-sm hidden" type="button">📤 Поділитися карткою</button>
+          <button id="copy-share-btn" class="btn btn-secondary btn-sm" type="button">📋 Скопіювати текст</button>
+        </div>
+        <details class="share-text-details">
+          <summary>Показати текстову версію для месенджерів</summary>
+          <pre class="share-card-pre">${escapeHtml(shareText)}</pre>
+        </details>
       </div>
       <div class="ending-actions">
         ${
@@ -5619,6 +5865,81 @@
 
     modal.classList.remove("hidden");
     renderVerdictForm();
+
+    const shareCanvas = document.getElementById("share-card-canvas");
+    const cardPayload = {
+      endingKey,
+      endingTitle: ending.title,
+      tone: ending.tone,
+      rankLabel,
+      styleLineShort:
+        endingKey === "true_ending"
+          ? `Стиль розкриття: ${styleInfo.label}`
+          : `Відкрито живих поворотів: ${activeTwists.length} із ${totalTwists}`,
+      score,
+      totalQs,
+      checks,
+      timeStr: formatTime(state.elapsedSeconds),
+      evFound: state.collectedEvidence.length,
+      evTotal: totalEv,
+      linksFound: state.boardLinksFound.length,
+      linksTotal: DATA.board.links.length,
+      breaksFound: Object.keys(state.brokenConfrontations).length,
+      twistsFound: activeTwists.length,
+      twistsTotal: totalTwists,
+      hintsUsed: state.hintsUsed
+    };
+    drawDetectiveShareCard(shareCanvas, cardPayload);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => drawDetectiveShareCard(shareCanvas, cardPayload)).catch(() => {});
+    }
+
+    const downloadBtn = document.getElementById("download-share-btn");
+    if (downloadBtn && shareCanvas) {
+      downloadBtn.addEventListener("click", () => {
+        SFX.pinKey();
+        try {
+          const link = document.createElement("a");
+          link.download = `kvartyra-404-${endingKey}.png`;
+          link.href = shareCanvas.toDataURL("image/png");
+          link.click();
+          showToast("КАРТКУ ЗБЕРЕЖЕНО", "Файл PNG без спойлерів готовий до публікації.");
+        } catch {
+          showToast("ЕКСПОРТ", "Не вдалося зберегти PNG — скористайся текстовою версією.");
+        }
+      });
+    }
+
+    const nativeShareBtn = document.getElementById("native-share-btn");
+    if (nativeShareBtn && shareCanvas && navigator.share && typeof File !== "undefined") {
+      nativeShareBtn.classList.remove("hidden");
+      nativeShareBtn.addEventListener("click", () => {
+        SFX.pinKey();
+        shareCanvas.toBlob(async (blob) => {
+          try {
+            if (blob) {
+              const file = new File([blob], `kvartyra-404-${endingKey}.png`, { type: "image/png" });
+              if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+                await navigator.share({
+                  title: "Квартира № 404 — Результат розслідування",
+                  text: shareText,
+                  files: [file]
+                });
+                return;
+              }
+            }
+            await navigator.share({
+              title: "Квартира № 404 — Результат розслідування",
+              text: shareText
+            });
+          } catch (err) {
+            if (err && err.name !== "AbortError") {
+              showToast("ШЕРИНГ", "Спробуй завантажити PNG або скопіювати текст.");
+            }
+          }
+        }, "image/png");
+      });
+    }
 
     document.getElementById("copy-share-btn").addEventListener("click", async () => {
       try {
@@ -5668,7 +5989,7 @@
     grid.innerHTML = `
       <article class="case-card live-case">
         <div class="case-card-thumb">
-          <img src="assets/apartment-scene.jpg" alt="Квартира № 404" />
+          <img loading="lazy" decoding="async" src="assets/apartment-scene.jpg" alt="Квартира № 404" />
           <span class="case-status-pill live">ДОСТУПНА</span>
         </div>
         <div class="case-card-body">
@@ -5788,38 +6109,38 @@
     }
     if (!hasEvidence("ev_chat_marko") || !hasEvidence("ev_chat_olena_sms") || !hasEvidence("ev_chat_daryna")) {
       return {
-        title: "Уважно перечитай чати й прослухай голосові",
-        text: "У «🕵️ Офісі детектива» візьми зі столу резервний iPhone → «Чати» і зафіксуй ключові факти в переписках. Зверни увагу на дрібні деталі: адреси, перепустки та стиль звертання Соломії."
+        title: "Уважно перечитай Повідомлення й прослухай голосові",
+        text: "У «🕵️ Офісі детектива» візьми зі столу резервний iPhone → «Повідомлення» і зафіксуй ключові листування. Зверни увагу на дрібні деталі: адреси, перепустки та стиль звертання Соломії."
       };
     }
     if (!hasEvidence("ev_gallery_clues") || !hasEvidence("ev_smart_speaker")) {
       return {
-        title: "Загляни в Галерею та «Розумний дім»",
-        text: "У резервному телефоні є не лише чати: у Галереї зберігаються важливі документи й креслення, а в «Розумному домі» — точний час роботи Wi-Fi і колонки."
+        title: "Зазирни у «Фото» та додаток «Дім»",
+        text: "У резервному iPhone є не лише переписки: у «Фото» зберігаються документи й технічне креслення, а в додатку «Дім» — точний час роботи Wi-Fi і колонки."
       };
     }
     if (!hasEvidence("ev_vault_1910")) {
       return {
-        title: "Розшифруй першу нотатку в Сейфі телефона",
-        text: "У «Сейфі нотаток» є заблокований файл про ЖК «Східний». Підказка просить день і місяць трагедії (4 цифри ДДММ) — шукай дату на газетній вирізці на столі у квартирі."
+        title: "Розблокуй першу захищену нотатку в iPhone",
+        text: "У додатку «Нотатки» є замкнений файл про ЖК «Східний». Пароль — 4 цифри дати трагедії (ДДММ): знайдеш її в додатку «Календар» на цьому ж iPhone або на газетній вирізці на столі у квартирі."
       };
     }
     if (!hasEvidence("ev_vault_4827")) {
       return {
-        title: "Розшифруй другу нотатку в Сейфі телефона",
-        text: "Для файлу «Телеметрія_Оригінал» потрібен 4-значний номер аварійного датчика фундаменту. Відкрий «Телефон → Галерея» й збільш технічне креслення."
+        title: "Розблокуй другу захищену нотатку в iPhone",
+        text: "Для файлу «Телеметрія_Оригінал» у «Нотатках» потрібен 4-значний номер аварійного датчика фундаменту. Відкрий «Фото» на iPhone й збільш технічне креслення."
       };
     }
     if (!hasEvidence("ev_cctv_impostor")) {
       return {
         title: "Проведи експертизу кадру о 00:42",
-        text: "Відкрий точку «📹 Камери · КПП ЖК» на карті Києва, вибери кадр 00:42 і клікни прямо по фігурі людини на фото, яка суперечить фактам про Соломію."
+        text: "Відкрий точку «📹 Камери ЖК» на карті Києва, вибери кадр 00:42 і клікни прямо по фігурі людини на фото, яка суперечить фактам про Соломію."
       };
     }
     if (!hasEvidence("ev_cctv_fake") || !hasEvidence("ev_parking_log")) {
       return {
-        title: "Порівняй кадри під’їзду поруч!",
-        text: "У точці «📹 Камери · КПП ЖК» на карті натисни «⚖️ Порівняти 2 кадри поруч» і постав 21:40 та 22:14 (або 22:48). Потім повернися на кадр 22:14 і клікни прямо по аномалії на зображенні (та не забудь зафіксувати шлагбаум)."
+        title: "Порівняй кадри під’їзду поруч",
+        text: "У точці «📹 Камери ЖК» на карті натисни «⚖️ Порівняти 2 кадри поруч» і постав 21:40 та 22:14 (або 22:48). Потім повернися на кадр 22:14 і клікни прямо по аномалії на зображенні (та не забудь зафіксувати шлагбаум)."
       };
     }
     if (!hasEvidence("ev_olena_alibi")) {
@@ -5842,20 +6163,20 @@
     }
     if (!state.brokenConfrontations["d_b2"]) {
       return {
-        title: "Поклади на стіл Дарині знахідку із Сейфа",
+        title: "Поклади на стіл Дарині знахідку з Нотаток",
         text: "Перейди до допиту Дарини Коваль і пред’яви їй розшифровану нотатку про «План В» або аналіз кадру 00:42 — на тебе чекає несподівана розмова."
       };
     }
     if (!state.brokenConfrontations["m_b3"]) {
       return {
         title: "Останній допит перед вердиктом",
-        text: "Збери все докупи й поклади Марку Дорошу на стіл один із найважчих доказів: підроблений кадр 22:14, лог шлагбаума, техлог DVR або розшифрований лог датчика."
+        text: "Збери все докупи й поклади Марку Дорошу на стіл один із найважчих доказів: підроблений кадр 22:14, лог шлагбаума, журнал камер ЖК або розшифрований лог датчика."
       };
     }
     if (state.boardLinksFound.length < DATA.board.links.length) {
       return {
-        title: "З’єднай червоні нитки на Дошці зв’язків!",
-        text: `Усі головні докази вже зібрано! Зайди в «Дошка і Фінал → 🧵 Дошка зв’язків» (${state.boardLinksFound.length}/${DATA.board.links.length}) і поєднай парні факти, щоб закріпити повну картину перед вердиктом.`
+        title: "З’єднай червоні нитки на Дошці зв’язків",
+        text: `Усі головні докази вже зібрано! Натисни «🧵 Дошка» вгорі (${state.boardLinksFound.length}/${DATA.board.links.length}) і поєднай парні факти, щоб закріпити повну картину перед вердиктом.`
       };
     }
     return {
@@ -5999,10 +6320,26 @@
     document.getElementById("sfx-btn").addEventListener("click", toggleSfx);
     document.getElementById("sound-btn").addEventListener("click", toggleRainSound);
     document.getElementById("reset-btn").addEventListener("click", () => {
-      if (confirm("Почати справу «Квартира № 404» спочатку? Увесь поточний прогрес буде очищено.")) {
-        resetGame();
-      }
+      SFX.pinKey();
+      const resetModal = document.getElementById("confirm-reset-modal");
+      if (resetModal) resetModal.classList.remove("hidden");
     });
+
+    const closeResetModal = () => {
+      const resetModal = document.getElementById("confirm-reset-modal");
+      if (resetModal) resetModal.classList.add("hidden");
+    };
+    const closeResetBtn = document.getElementById("close-reset-modal");
+    if (closeResetBtn) closeResetBtn.addEventListener("click", closeResetModal);
+    const cancelResetBtn = document.getElementById("cancel-reset-btn");
+    if (cancelResetBtn) cancelResetBtn.addEventListener("click", closeResetModal);
+    const confirmResetBtn = document.getElementById("confirm-reset-btn");
+    if (confirmResetBtn) {
+      confirmResetBtn.addEventListener("click", () => {
+        closeResetModal();
+        resetGame();
+      });
+    }
 
     document.getElementById("phone-home-btn").addEventListener("click", goPhoneHome);
 
@@ -6126,7 +6463,7 @@
       saveState();
     });
 
-    ["present-modal", "hint-modal", "lightbox-modal", "reconstruction-modal", "story-event-modal"].forEach((id) => {
+    ["present-modal", "hint-modal", "lightbox-modal", "reconstruction-modal", "story-event-modal", "confirm-reset-modal"].forEach((id) => {
       const m = document.getElementById(id);
       if (!m) return;
       m.addEventListener("click", (e) => {
@@ -6158,7 +6495,7 @@
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         const storyWasOpen = !document.getElementById("story-event-modal").classList.contains("hidden");
-        ["present-modal", "hint-modal", "lightbox-modal", "reconstruction-modal", "story-event-modal"].forEach((id) => {
+        ["present-modal", "hint-modal", "lightbox-modal", "reconstruction-modal", "story-event-modal", "confirm-reset-modal"].forEach((id) => {
           const el = document.getElementById(id);
           if (el) el.classList.add("hidden");
         });
@@ -6183,6 +6520,7 @@
         "lightbox-modal",
         "reconstruction-modal",
         "story-event-modal",
+        "confirm-reset-modal",
         "ending-modal",
         "prologue-overlay",
         "catalog-overlay"

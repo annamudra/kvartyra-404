@@ -25,7 +25,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="style.css?v=3.4.0" />
+  <link rel="stylesheet" href="style.css?v=3.5.0" />
 </head>
 <body>
   <div class="bg-atmosphere" aria-hidden="true"></div>
@@ -106,7 +106,7 @@
           🔎 <span id="evidence-count">1</span><span class="muted"> / <span id="evidence-total">26</span></span>
         </button>
         <button id="board-pill-btn" class="pill-btn" type="button" title="Відкрити Дошку зв’язків і Фінальний вердикт">
-          🧵 <span class="hide-sm">Дошка</span><span id="board-pill-count" class="muted hide-sm">0/8</span>
+          🧵 <span class="hide-sm">Дошка</span><span id="board-pill-count" class="muted hide-sm">0/9</span>
         </button>
         <button id="hint-btn" class="icon-btn" type="button" title="Отримати м’яку підказку без спойлерів">
           💡 <span class="hide-sm">Підказка</span>
@@ -147,7 +147,7 @@
         <div class="apartment-layout">
           <div class="scene-stage">
             <div class="scene-image-wrap" id="apartment-scene-wrap">
-              <img id="apartment-scene-img" src="assets/apartment-scene.jpg" alt="Інтер’єр квартири № 404 вночі" class="scene-img" />
+              <img id="apartment-scene-img" src="assets/apartment-scene.jpg" alt="Інтер’єр квартири № 404 вночі" class="scene-img" decoding="async" />
               <div id="scene-room-hud" class="scene-room-hud" aria-hidden="true"></div>
               <div id="hotspots-layer" class="hotspots-layer"></div>
               <div id="scene-nav-arrows" class="scene-nav-arrows" aria-label="Перехід між кімнатами"></div>
@@ -383,7 +383,7 @@
         <div class="apartment-layout office-layout">
           <div class="scene-stage">
             <div class="scene-image-wrap office-scene-wrap" id="office-scene-wrap">
-              <img src="assets/room-office.jpg" alt="Нічний офіс детектива" class="scene-img" />
+              <img src="assets/room-office.jpg" alt="Нічний офіс детектива" class="scene-img" loading="lazy" decoding="async" />
             </div>
             <div id="office-feedback" class="scene-feedback" aria-live="polite"></div>
           </div>
@@ -481,10 +481,10 @@
         <!-- Режим порівняння 2 кадрів поруч -->
         <div id="cctv-compare-view" class="cctv-compare hidden">
           <div class="compare-controls">
-            <label>Кадр ліворуч:
+            <label>Кадр 1:
               <select id="compare-left-select"></select>
             </label>
-            <label>Кадр праворуч:
+            <label>Кадр 2:
               <select id="compare-right-select"></select>
             </label>
           </div>
@@ -592,7 +592,7 @@
 
         <div class="subtab-bar" role="tablist">
           <button class="subtab-btn active" data-subtab="evidence" type="button">🔎 Докази</button>
-          <button class="subtab-btn" data-subtab="board" type="button">🧵 Дошка зв’язків <span id="board-sub-badge" class="sub-pill">0/8</span></button>
+          <button class="subtab-btn" data-subtab="board" type="button">🧵 Дошка зв’язків <span id="board-sub-badge" class="sub-pill">0/9</span></button>
           <button class="subtab-btn" data-subtab="timeline" type="button">🕒 Хронологія ночі</button>
           <button class="subtab-btn" data-subtab="memo" type="button">📝 Мої нотатки</button>
           <button class="subtab-btn accent" data-subtab="verdict" type="button">⚖️ Фінальний вердикт</button>
@@ -710,10 +710,31 @@
     </div>
   </div>
 
+  <!-- МОДАЛКА ПІДТВЕРДЖЕННЯ СКИДАННЯ СПРАВИ -->
+  <div id="confirm-reset-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-reset-title">
+    <div class="modal-box modal-sm">
+      <div class="modal-head">
+        <div>
+          <span class="eyebrow">НОВА СПРОБА · СПРАВА № 404</span>
+          <h3 id="confirm-reset-title">Почати розслідування спочатку?</h3>
+        </div>
+        <button id="close-reset-modal" class="close-btn" type="button" aria-label="Закрити">✕</button>
+      </div>
+      <div class="hint-body">
+        <p style="margin-bottom:10px;">Усі зібрані докази, допити, нотатки та червоні нитки поточної сесії буде очищено.</p>
+        <p class="muted" style="font-size:0.82rem; margin-bottom:18px;">Відкриті фінали та живі повороти в Каталозі «Слід» залишаться збереженими.</p>
+        <div class="confirm-actions">
+          <button id="cancel-reset-btn" class="btn btn-secondary" type="button">Залишитися в справі</button>
+          <button id="confirm-reset-btn" class="btn btn-crimson" type="button">↺ Очистити й почати спочатку</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- СПОВІЩЕННЯ ПРО НОВИЙ ДОКАЗ (TOAST) -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script src="data.js?v=3.4.0"></script>
-  <script src="app.js?v=3.4.0"></script>
+  <script src="data.js?v=3.5.0"></script>
+  <script src="app.js?v=3.5.0"></script>
 </body>
 </html>

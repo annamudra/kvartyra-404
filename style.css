@@ -1,5 +1,5 @@
 /* ============================================================================
-   «КВАРТИРА № 404» v3.4.0 — Нео-нуар стиль, Карта Києва, iOS Dark Mode, Lightbox
+   «КВАРТИРА № 404» v3.5.0 — Нео-нуар стиль, Карта Києва, iOS Dark Mode, Lightbox
    ============================================================================ */
 
 :root {
@@ -5654,8 +5654,8 @@ button {
   position: relative;
   z-index: 2;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 54px 16px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 50px 16px;
 }
 
 .board-card {
@@ -5863,6 +5863,13 @@ button {
 }
 .modal-head h3 { font-family: var(--font-serif); font-size: 1.32rem; }
 .modal-sub { font-size: 0.8rem; color: var(--text-muted); margin-top: 3px; }
+.confirm-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.confirm-actions .btn { flex: 1 1 160px; }
 .close-btn { width: 34px; height: 34px; border-radius: 9px; background: rgba(255, 255, 255, 0.08); font-size: 1rem; flex-shrink: 0; }
 .close-btn:hover { background: rgba(255, 255, 255, 0.16); }
 
@@ -6097,6 +6104,44 @@ button {
   background: #0a0e17;
   border: 1px dashed rgba(230, 170, 62, 0.45);
   margin: 14px 0;
+}
+
+.share-canvas-wrap {
+  width: 100%;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #070a11;
+  margin-bottom: 12px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+}
+
+.share-card-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.share-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.share-text-details {
+  margin-top: 10px;
+}
+
+.share-text-details summary {
+  cursor: pointer;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.share-text-details[open] summary {
+  margin-bottom: 8px;
+  color: var(--amber);
 }
 
 .share-card-pre {
@@ -7798,7 +7843,8 @@ button {
   .prologue-photo-wrap { max-width: 240px; margin: 0 auto; }
   .suspect-selector { grid-template-columns: repeat(2, 1fr); }
   .compare-grid { grid-template-columns: 1fr; }
-  .board-grid { grid-template-columns: repeat(2, 1fr); gap: 26px 12px; }
+  .board-svg { z-index: 1; opacity: 0.88; }
+  .board-grid { grid-template-columns: repeat(2, 1fr); gap: 34px 14px; }
   .toast-container { bottom: 16px; right: 12px; left: 12px; }
   .toast { max-width: 100%; }
 }
@@ -7806,28 +7852,78 @@ button {
 /* На реальному смартфоні прибираємо декоративну подвійну рамку телефона */
 @media (max-width: 680px) {
   .topbar {
-    padding: 9px 10px;
-    gap: 6px;
+    padding: 8px 10px;
+    gap: 6px 8px;
+    flex-wrap: wrap;
   }
   .brand {
     gap: 7px;
     min-width: 0;
+    flex: 1 1 auto;
   }
   .brand-title {
-    font-size: 0.96rem;
+    font-size: 0.94rem;
     white-space: nowrap;
   }
   .brand-sub {
-    font-size: 0.68rem;
+    font-size: 0.7rem;
   }
   .topbar-actions {
-    gap: 4px;
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
   }
   .pill-btn,
   .icon-btn {
-    padding: 6px 7px;
-    font-size: 0.78rem;
-    border-radius: 8px;
+    min-height: 38px;
+    min-width: 38px;
+    justify-content: center;
+    padding: 7px 9px;
+    font-size: 0.82rem;
+    border-radius: 9px;
+  }
+  .subtab-btn {
+    min-height: 40px;
+    padding: 8px 12px;
+  }
+  .cctv-hud-top {
+    top: 6px;
+    left: 8px;
+    right: 8px;
+    font-size: 0.6rem;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .forensic-marker {
+    max-width: calc(100% - 16px);
+  }
+  .forensic-tag {
+    white-space: normal;
+    text-align: center;
+    max-width: min(210px, 64vw);
+    line-height: 1.25;
+    font-size: 0.64rem;
+    padding: 3px 7px;
+  }
+  .ios-back-link {
+    min-height: 36px;
+    padding: 6px 8px;
+    margin: -6px 0 -6px -8px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .voice-play-btn {
+    width: 38px;
+    height: 38px;
+    font-size: 0.84rem;
+  }
+  .voice-transcript-toggle {
+    padding: 6px 4px;
+    font-size: 0.75rem;
+  }
+  .ending-actions .btn,
+  .share-card-actions .btn {
+    min-height: 42px;
   }
   .prologue-card,
   .catalog-shell { padding: 20px 16px; }
@@ -7851,9 +7947,9 @@ button {
   .scene-room-pill { font-size: 0.64rem; padding: 3px 8px; }
   .suspect-selector { grid-template-columns: 1fr; }
   .map-pin { gap: 3px; }
-  .map-pin-orb { width: 30px; height: 30px; padding: 2px; }
-  .map-pin-orb .map-pin-icon-inner { font-size: 0.92rem; }
-  .map-pin-mini-chip { padding: 3px 7px; font-size: 0.6rem; gap: 4px; }
+  .map-pin-orb { width: 34px; height: 34px; padding: 2px; }
+  .map-pin-orb .map-pin-icon-inner { font-size: 0.96rem; }
+  .map-pin-mini-chip { padding: 5px 8px; font-size: 0.62rem; gap: 4px; }
   .map-pin-mini-chip .pin-tag-full { display: none; }
   .map-pin-mini-chip .pin-tag-compact { display: inline; }
   .map-pin-mini-ico { font-size: 0.72rem; }
