@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#080b11" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Квартира 404" />
@@ -25,7 +26,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="style.css?v=3.7.11" />
+  <link rel="stylesheet" href="style.css?v=4.0.0" />
 </head>
 <body>
   <div class="bg-atmosphere" aria-hidden="true"></div>
@@ -110,6 +111,9 @@
         </button>
         <button id="hint-btn" class="icon-btn" type="button" title="Отримати м’яку підказку без спойлерів">
           💡 <span class="hide-sm">Підказка</span>
+        </button>
+        <button id="reading-btn" class="icon-btn" type="button" title="Комфорт читання: розмір тексту та контраст" aria-haspopup="dialog">
+          Aa
         </button>
         <button id="sfx-btn" class="icon-btn active-sound" type="button" title="Звуки інтерфейсу (PIN, викриття, дошка)" aria-pressed="true">
           🔔
@@ -668,6 +672,47 @@
     </div>
   </div>
 
+  <!-- МОДАЛКА КОМФОРТУ ЧИТАННЯ -->
+  <div id="reading-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reading-modal-title">
+    <div class="modal-box modal-sm">
+      <div class="modal-head">
+        <div>
+          <span class="eyebrow">НАЛАШТУВАННЯ ЧИТАННЯ</span>
+          <h3 id="reading-modal-title">Комфорт читання</h3>
+        </div>
+        <button id="close-reading-modal" class="close-btn" type="button" aria-label="Закрити">✕</button>
+      </div>
+      <div class="reading-modal-body">
+        <div class="reading-option-group">
+          <div class="reading-option-label">Розмір тексту</div>
+          <div class="reading-scale-row" role="group" aria-label="Розмір тексту">
+            <button class="reading-scale-btn active" type="button" data-font-scale="100" aria-pressed="true">100% · Стандарт</button>
+            <button class="reading-scale-btn" type="button" data-font-scale="115" aria-pressed="false">115% · Великий</button>
+            <button class="reading-scale-btn" type="button" data-font-scale="130" aria-pressed="false">130% · Максимум</button>
+          </div>
+        </div>
+        <div class="reading-option-group">
+          <div class="reading-toggle-row">
+            <div class="reading-toggle-info">
+              <div class="reading-toggle-title">Підвищений контраст</div>
+              <div class="reading-toggle-desc">Чіткіші рамки карток, яскравіший приглушений текст у допитах, доказах і нотатках.</div>
+            </div>
+            <button id="high-contrast-toggle" class="reading-toggle-btn" type="button" aria-pressed="false">Вимкнено</button>
+          </div>
+        </div>
+        <div class="reading-option-group">
+          <div class="reading-toggle-row">
+            <div class="reading-toggle-info">
+              <div class="reading-toggle-title">Спокійний режим</div>
+              <div class="reading-toggle-desc">Прибирає спалахи, мерехтіння, зернистість плівки й пульсації.</div>
+            </div>
+            <button id="reduced-motion-toggle" class="reading-toggle-btn" type="button" aria-pressed="false">Вимкнено</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ПОВНОЕКРАННИЙ LIGHTBOX (ЗУМ ФОТО Й ДОКУМЕНТІВ) -->
   <div id="lightbox-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Повноекранний перегляд">
     <div class="lightbox-shell">
@@ -734,7 +779,21 @@
   <!-- СПОВІЩЕННЯ ПРО НОВИЙ ДОКАЗ (TOAST) -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script src="data.js?v=3.7.11"></script>
-  <script src="app.js?v=3.7.11"></script>
+  <script src="engine/core.js?v=4.0.0"></script>
+  <script src="cases/catalog.js?v=4.0.0"></script>
+  <script src="cases/case-01/data.js?v=4.0.0"></script>
+  <script src="cases/case-01/artifacts.js?v=4.0.0"></script>
+  <script src="cases/case-01/rules.js?v=4.0.0"></script>
+  <script src="engine/state.js?v=4.0.0"></script>
+  <script src="engine/story-events.js?v=4.0.0"></script>
+  <script src="engine/navigation.js?v=4.0.0"></script>
+  <script src="engine/scene.js?v=4.0.0"></script>
+  <script src="engine/map.js?v=4.0.0"></script>
+  <script src="engine/phone.js?v=4.0.0"></script>
+  <script src="engine/surveillance.js?v=4.0.0"></script>
+  <script src="engine/interrogations.js?v=4.0.0"></script>
+  <script src="engine/notebook.js?v=4.0.0"></script>
+  <script src="engine/verdict.js?v=4.0.0"></script>
+  <script src="engine/init.js?v=4.0.0"></script>
 </body>
 </html>

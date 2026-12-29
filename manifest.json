@@ -1,8 +1,10 @@
 {
+  "id": "./",
   "name": "Квартира № 404 — Інтерактивна детективна справа",
   "short_name": "Квартира 404",
   "description": "Доросла інтерактивна нео-нуар детективна гра у браузері українською мовою.",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#080b11",
   "theme_color": "#080b11",
@@ -13,6 +15,11 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
+    },
+    {
+      "src": "assets/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
     }
   ]
 }

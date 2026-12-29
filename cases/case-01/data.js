@@ -1,12 +1,26 @@
 // ============================================================================
-// «КВАРТИРА № 404» v3.7.11 — База даних справи, доказів, телефона, камер та допитів
+// СПРАВА № 01 «КВАРТИРА № 404» v4.0.0 — База даних справи (платформа «Слід»)
 // ============================================================================
 
-window.CASE_DATA = {
+(function (SLID) {
+  "use strict";
+
+  const CASE_01_DATA = {
   meta: {
-    version: "3.7.11",
+    id: "case-01",
+    version: "4.0.0",
+    caseCode: "СПРАВА № 01",
     title: "Квартира № 404",
     subtitle: "Інтерактивна детективна справа · Київ, листопад",
+    storageKey: "kvartyra404_save_v2",
+    legacyStorageKeys: ["kvartyra404_save_v1"],
+    primarySceneLocationId: "apt_404",
+    sceneHudPrefix: "КВ. 404",
+    nightLabel: "ночі 14 листопада",
+    reconstructionButtonLabel: "🎬 Повний розбір ночі 14 листопада",
+    shareSlug: "kvartyra-404",
+    shareHostLabel: "annamudra.github.io/kvartyra-404",
+    shareUrl: "https://annamudra.github.io/kvartyra-404/",
     victim: {
       name: "Соломія Кравчук",
       age: 31,
@@ -17,6 +31,133 @@ window.CASE_DATA = {
       disappeared: "Ніч із 14 на 15 листопада",
       portrait: "assets/portrait-solomiya.jpg"
     }
+  },
+
+  initialStateExtras: {
+    markoAddressKnown: false
+  },
+
+  ui: {
+    backToPhoneLabel: "← 📱 До iPhone",
+    lockedSuspectToast:
+      "Досліди квартиру № 404, резервний iPhone або камери — нові люди відкриються, щойно натрапиш на їхній слід.",
+    mapHiddenSuspectsSub:
+      "Оглядай квартиру, iPhone і камери — нові люди з’являться на карті автоматично.",
+    mapOfficeDeviceAlert:
+      "У твоєму офісі лежить резервний iPhone із нерозкритими зачіпками",
+    mapOfficeRosterPrefix: "Стіл із iPhone",
+    mapPhoneUnlockedLabel: "🔓 iPhone розблоковано",
+    mapPhoneLockedLabel: "🔒 iPhone на PIN-коді",
+    mapPhoneChipPrefix: "✓ iPhone",
+    mapOpenPhoneBtnLabel: "📱 Одразу відкрити iPhone"
+  },
+
+  evidenceCategories: [
+    { id: "all", label: "Усі", icon: "🗂️" },
+    { id: "case", label: "Справа", icon: "📄" },
+    { id: "apartment", label: "Квартира", icon: "🏠" },
+    { id: "phone", label: "Телефон", icon: "📱" },
+    { id: "surveillance", label: "Камери", icon: "📹" },
+    { id: "interrogation", label: "Допити", icon: "🗣️" }
+  ],
+
+  evidenceDiscoversSuspects: {
+    ev_chat_daryna: [{ id: "daryna", reason: "листування в iPhone" }],
+    ev_vault_1910: [
+      { id: "daryna", reason: "нотатка «Східний: Особисте»" },
+      { id: "roman", reason: "нотатка про керівника СБ «Атлант-Буд»" }
+    ],
+    ev_torn_note: [{ id: "roman", reason: "записка-погроза від «Атлант-Буд»" }],
+    ev_parking_log: [{ id: "roman", reason: "пропуск СБ (Кривоніс) у паркінгу" }],
+    ev_chat_marko: [{ id: "marko", reason: "листування в iPhone" }],
+    ev_smart_speaker: [{ id: "marko", reason: "пристрій Marko-iPhone у Wi-Fi кв. 404" }],
+    ev_vault_4827: [{ id: "marko", reason: "обліковий запис m.dorosh_sys у нотатці" }],
+    ev_dvr_log: [{ id: "marko", reason: "сервісний логін фірми Марка Дороша" }],
+    ev_traffic_cam: [{ id: "marko", reason: "маршрут седана на Осокорки" }]
+  },
+
+  office: {
+    items: [
+      {
+        id: "office_phone",
+        icon: "📱",
+        label: "Резервний iPhone",
+        hitBoxes: [{ x1: 43.8, x2: 56.0, y1: 74.5, y2: 85.5 }],
+        priority: 3,
+        instantAction: true,
+        title: "Резервний iPhone Соломії",
+        eyebrow: "РЕЧОВИЙ ДОКАЗ · ПІД НАСТІЛЬНОЮ ЛАМПОЮ",
+        textUnlockedTemplate:
+          "Смартфон розблоковано. Зібрано {phoneFound} із {phoneTotal} зачіпок (Повідомлення, голосові, Фото, «Дім» і Нотатки).",
+        textLocked:
+          "Старий резервний iPhone SE Соломії з анонімної коробки. Екран заблоковано 4-значним кодом допуску.",
+        primaryLabel: "📱 Взяти смартфон у руки",
+        action: { type: "tab", tab: "phone" }
+      },
+      {
+        id: "office_parcel",
+        icon: "📦",
+        label: "Анонімна коробка",
+        hitBoxes: [
+          { x1: 17.5, x2: 39.3, y1: 56.0, y2: 80.2 },
+          { x1: 29.5, x2: 41.6, y1: 75.5, y2: 85.2 }
+        ],
+        priority: 2,
+        title: "Анонімна посилка й ключі",
+        eyebrow: "ДОСТАВЛЕНО 18 ЛИСТОПАДА · ОПЛАТА ГОТІВКОЮ НА ПОДОЛІ",
+        text: "Картонна коробка без зворотної адреси. Всередині лежали ключі від квартири № 404, резервний iPhone Соломії та коротка записка: «Вона не поїхала у Варшаву. Перевір ніч 14 листопада з 21:00 до 01:30. Не довіряй нікому на слово.»",
+        primaryLabel: "📄 Відкрити оригінал записки",
+        action: { type: "lightbox", evidenceId: "ev_box_note" }
+      },
+      {
+        id: "office_report",
+        icon: "📄",
+        label: "Рапорт поліції",
+        hitBoxes: [
+          { x1: 58.0, x2: 82.5, y1: 74.2, y2: 94.8 },
+          { x1: 53.4, x2: 60.0, y1: 83.5, y2: 92.5 }
+        ],
+        priority: 2,
+        collectOnSelect: "ev_police_report",
+        title: "Поліцейський рапорт № 404/11",
+        eyebrow: "ПЕРЕВІРКУ ЗАКРИТО ЗА 48 ГОДИН",
+        text: "Офіційний витяг поліції: паспортні дані Соломії (27.03.1994, зріст 164 см, без авто) та 3 пункти, через які справу списали на «добровільний від’їзд до Варшави».",
+        primaryLabel: "📋 Відкрити повний рапорт",
+        action: { type: "collect_lightbox", evidenceId: "ev_police_report" }
+      },
+      {
+        id: "office_board",
+        icon: "🧵",
+        label: "Дошка зв’язків",
+        hitBoxes: [{ x1: 60.0, x2: 94.8, y1: 11.0, y2: 55.2 }],
+        priority: 2,
+        instantAction: true,
+        title: "Дошка розслідування",
+        eyebrow: "АНАЛІЗ ДОКАЗІВ · ЧЕРВОНІ НИТКИ",
+        textTemplate:
+          "На стіні твого офісу — пробкова дошка для зіставлення фактів. Зараз знайдено {linksFound} із {linksTotal} ключових зв’язків та {evFound} із {evTotal} доказів.",
+        primaryLabel: "🧵 Підійти до дошки зв’язків",
+        action: { type: "subtab", tab: "notebook", subtab: "board" }
+      }
+    ],
+    ambientHints: [
+      {
+        hitBox: { x1: 83.5, x2: 93.2, y1: 69.5, y2: 85.5 },
+        text: "Свіжа нічна кава ще парує — попереду довга ніч."
+      },
+      {
+        hitBox: { x1: 0.0, x2: 27.5, y1: 0.0, y2: 72.0 },
+        text: "За вікном Солом’янки моросить листопадовий дощ."
+      },
+      {
+        hitBox: { x1: 39.2, x2: 53.2, y1: 32.0, y2: 74.0 },
+        text: "Тепле світло латунної лампи падає на робочий стіл."
+      },
+      {
+        hitBox: { x1: 40.0, x2: 58.5, y1: 12.0, y2: 34.0 },
+        text: "Старі архівні папки та довідники з попередніх справ."
+      }
+    ]
   },
 
   // --------------------------------------------------------------------------
@@ -740,6 +881,38 @@ window.CASE_DATA = {
   // --------------------------------------------------------------------------
   phone: {
     passcode: "2703",
+    passcodeHintToastTitle: "🔑 ПІДКАЗКА ДО РЕЗЕРВНОГО iPHONE",
+    extractSourceLabel: "Витяг з iPhone Соломії",
+    galleryEvidenceId: "ev_gallery_clues",
+    galleryHeader: "11–13 листопада · Київ",
+    calendarTodayLabel: "ЧЕТВЕР, 14 ЛИСТОПАДА",
+    deviceMeta: {
+      calendarIconDay: "ЧТ",
+      calendarIconNum: "14",
+      unlockToastTitle: "iPHONE РОЗБЛОКОВАНО",
+      unlockToastText: "Доступ до резервного смартфона Соломії відкрито.",
+      relockBtnLabel: "🔒 Заблокувати екран iPhone"
+    },
+    weatherWidget: {
+      city: "Київ",
+      dateLine: "Четвер, 14 листопада · Резервний iPhone",
+      temp: "4°",
+      condition: "🌧️ Сильний дощ",
+      hiLo: "В: 6° · Н: 2°"
+    },
+    lockScreen: {
+      date: "Четвер, 14 листопада",
+      clock: "21:42",
+      unlockBtnLabel: "🔓 Ввести код допуску",
+      discoversSuspect: {
+        id: "daryna",
+        reason: "пропущений виклик на екрані iPhone (кв. 405)"
+      },
+      notifications: [
+        { sender: "Дарина (кв. 405)", time: "15 лис, 09:14", text: "Пропущений виклик", targetApp: "calls" },
+        { sender: "Лєна (Редакція)", time: "15 лис, 11:30", text: "Пропущений виклик", targetApp: "calls" }
+      ]
+    },
     chats: [
       {
         id: "chat_marko",
@@ -747,6 +920,7 @@ window.CASE_DATA = {
         subtitle: "Колишній хлопець · ІТ-безпека",
         avatar: "assets/portrait-marko.jpg",
         evidenceId: "ev_chat_marko",
+        discoversSuspect: { id: "marko", reason: "листування в iPhone" },
         evidenceBtnLabel: "Зберегти листування в докази",
         messages: [
           { from: "them", time: "18 вер · 19:12", text: "Привіт. Заїду на вихідних за рештою книжок, ок? Дякую, що без драми." },
@@ -799,6 +973,7 @@ window.CASE_DATA = {
         subtitle: "Сусідка навпроти · Фотографка",
         avatar: "assets/portrait-daryna.jpg",
         evidenceId: "ev_chat_daryna",
+        discoversSuspect: { id: "daryna", reason: "листування в iPhone" },
         evidenceBtnLabel: "Зберегти листування в докази",
         messages: [
           { from: "them", time: "5 лис · 23:41", text: "Знову кручусь і не можу заснути… Добре, що ще в жовтні кинула той зопіклон, після нього зранку голова як ватяна. Заварила собі м’ятний чай, сиджу." },
@@ -845,11 +1020,11 @@ window.CASE_DATA = {
     ],
 
     calls: [
-      { id: "c1", name: "Лєна (Редакція)", phone: "+380 67 412 88 04", avatar: "assets/portrait-olena.jpg", role: "Головна редакторка «Сліду»", type: "in", time: "14 лис · 18:10", duration: "4 хв 12 с", note: "Вхідний · мобільний" },
-      { id: "c2", name: "Марко Дорош", phone: "+380 50 793 11 42", avatar: "assets/portrait-marko.jpg", role: "Колишній хлопець · ІТ-безпека", type: "out", time: "14 лис · 20:55", duration: "1 хв 08 с", note: "Вихідний · мобільний" },
-      { id: "c3", name: "Невідомий номер", phone: "+380 63 804 92 19", avatar: "", initials: "?!", role: "Немає в контактах", type: "missed", time: "14 лис · 22:52", duration: "Пропущений", note: "+380 63 *** ** 19" },
-      { id: "c4", name: "Дарина (кв. 405)", phone: "+380 93 521 67 30", avatar: "assets/portrait-daryna.jpg", role: "Сусідка навпроти · кв. 405", type: "missed", time: "15 лис · 09:14", duration: "Пропущений", note: "мобільний" },
-      { id: "c5", name: "Лєна (Редакція)", phone: "+380 67 412 88 04", avatar: "assets/portrait-olena.jpg", role: "Головна редакторка «Сліду»", type: "missed", time: "15 лис · 11:30", duration: "Пропущений", note: "мобільний" }
+      { id: "c1", name: "Лєна (Редакція)", chatId: "chat_olena", phone: "+380 67 412 88 04", avatar: "assets/portrait-olena.jpg", role: "Головна редакторка «Сліду»", type: "in", time: "14 лис · 18:10", duration: "4 хв 12 с", note: "Вхідний · мобільний" },
+      { id: "c2", name: "Марко Дорош", chatId: "chat_marko", discoversSuspect: { id: "marko", reason: "журнал дзвінків iPhone" }, phone: "+380 50 793 11 42", avatar: "assets/portrait-marko.jpg", role: "Колишній хлопець · ІТ-безпека", type: "out", time: "14 лис · 20:55", duration: "1 хв 08 с", note: "Вихідний · мобільний" },
+      { id: "c3", name: "Невідомий номер", chatId: "chat_unknown", phone: "+380 63 804 92 19", avatar: "", initials: "?!", role: "Немає в контактах", type: "missed", time: "14 лис · 22:52", duration: "Пропущений", note: "+380 63 *** ** 19" },
+      { id: "c4", name: "Дарина (кв. 405)", chatId: "chat_daryna", discoversSuspect: { id: "daryna", reason: "журнал дзвінків iPhone" }, phone: "+380 93 521 67 30", avatar: "assets/portrait-daryna.jpg", role: "Сусідка навпроти · кв. 405", type: "missed", time: "15 лис · 09:14", duration: "Пропущений", note: "мобільний" },
+      { id: "c5", name: "Лєна (Редакція)", chatId: "chat_olena", phone: "+380 67 412 88 04", avatar: "assets/portrait-olena.jpg", role: "Головна редакторка «Сліду»", type: "missed", time: "15 лис · 11:30", duration: "Пропущений", note: "мобільний" }
     ],
 
     gallery: [
@@ -956,6 +1131,14 @@ window.CASE_DATA = {
 
     smartHome: {
       evidenceId: "ev_smart_speaker",
+      navTitle: "Дім · Кв. 404",
+      lightboxHead: "ЖУРНАЛ ДОМАШНЬОЇ МЕРЕЖІ ТА ПРИСТРОЇВ · КВ. № 404",
+      wifiSectionTitle: "📡 ЖУРНАЛ WI-FI РОУТЕРА",
+      speakerSectionTitle: "🔊 КОЛОНКА MARSHALL ACTON II",
+      tiles: [
+        { icon: "📡", title: "Wi-Fi Роутер", sub: "Журнал активний" },
+        { icon: "🔊", title: "Marshall Acton II", sub: "У мережі · Кв. 404" }
+      ],
       wifiLogs: [
         { time: "14.11 · 20:02", device: "Solomiya-iPhone-Main", event: "Підключено (домашня мережа)" },
         { time: "14.11 · 21:41", device: "Marko-iPhone", event: "Підключено до Wi-Fi кв. 404" },
@@ -1047,6 +1230,34 @@ window.CASE_DATA = {
   // МАТЕРІАЛИ СПРАВИ: КАМЕРИ CCTV, ШЛАГБАУМ, ПОГОДА, DVR
   // --------------------------------------------------------------------------
   surveillance: {
+    parkingEvidenceId: "ev_parking_log",
+    parkingLightboxHead: "КПП ПІДЗЕМНОГО ПАРКІНГУ · ЖУРНАЛ ШЛАГБАУМА (14–15 ЛИСТОПАДА)",
+    extraFiles: [
+      {
+        evidenceId: "ev_police_report",
+        unlockedTitle: "📄 Поліцейський рапорт № 404/11",
+        lockedTitle: "🔒 Поліцейський рапорт № 404/11",
+        lockedText: "Файл ще не оглянуто. Перевір документи на столі у своєму офісі детектива."
+      },
+      {
+        evidenceId: "ev_olena_alibi",
+        unlockedTitle: "⛽ Квитанція АЗС OKKO — Олена (00:28)",
+        lockedTitle: "🔒 Додатковий матеріал № 1",
+        lockedText: "Файл ще не отримано. Може з’явитися під час подальшого розслідування."
+      },
+      {
+        evidenceId: "ev_dvr_log",
+        unlockedTitle: "💻 Технічний журнал системи камер ЖК (вхід о 22:09)",
+        lockedTitle: "🔒 Додатковий матеріал № 2",
+        lockedText: "Файл ще не отримано. Може з’явитися під час подальшого розслідування."
+      },
+      {
+        evidenceId: "ev_traffic_cam",
+        unlockedTitle: "🛣️ Зведення камер «Безпечне місто» (Південний міст)",
+        lockedTitle: "🔒 Додатковий матеріал № 3",
+        lockedText: "Файл ще не отримано. Може з’явитися під час подальшого розслідування."
+      }
+    ],
     weather: "Метеозведення Києва (14–15 листопада): з 20:30 до 00:10 — інтенсивний дощ (11 мм опадів). З 00:15 опади припинилися. Журнал обслуговування ЖК: о 20:30 виконано вологе прибирання холу 1-го поверху.",
     cctvFrames: [
       {
@@ -1156,6 +1367,8 @@ window.CASE_DATA = {
     marko: {
       id: "marko",
       name: "Марко Дорош",
+      formalAddress: false,
+      defaultDeflection: "«Я справді не бачу, яке відношення це має до мене.»",
       age: 35,
       height: "179 см",
       role: "Колишній хлопець · Спеціаліст з кібербезпеки",
@@ -1327,6 +1540,8 @@ window.CASE_DATA = {
     olena: {
       id: "olena",
       name: "Олена Савченко",
+      formalAddress: true,
+      defaultDeflection: "«Вибачте, але мені важко це прокоментувати — я сама намагаюся зрозуміти, що сталося.»",
       age: 42,
       height: "175 см",
       role: "Головна редакторка видання «Слід»",
@@ -1435,6 +1650,8 @@ window.CASE_DATA = {
     roman: {
       id: "roman",
       name: "Роман Кривоніс",
+      formalAddress: true,
+      defaultDeflection: "«Ця деталь не по моїй частині. Коментувати чужі справи не збираюся.»",
       age: 48,
       height: "184 см",
       role: "Керівник СБ «Атлант-Буд» · Колишній слідчий",
@@ -1555,6 +1772,8 @@ window.CASE_DATA = {
     daryna: {
       id: "daryna",
       name: "Дарина Коваль",
+      formalAddress: false,
+      defaultDeflection: "«Я навіть не знаю, що відповісти… про це я нічого не чула.»",
       age: 29,
       height: "174 см",
       role: "Сусідка з кв. № 405 · Фотографка",
@@ -1974,6 +2193,10 @@ window.CASE_DATA = {
   // ФІНАЛЬНЕ ЗВИНУВАЧЕННЯ (5 ПИТАНЬ) ТА 5 КІНЦІВОК
   // --------------------------------------------------------------------------
   verdict: {
+    specialEndings: [
+      { field: "culprit", value: "nobody", endingKey: "police_version", rankLabel: "Закрита справа" },
+      { field: "culprit", value: "daryna", endingKey: "red_coat_trap", rankLabel: "Пастка" }
+    ],
     questions: [
       {
         id: "culprit",
@@ -2100,6 +2323,31 @@ window.CASE_DATA = {
     width: 1000,
     height: 640,
     startLocation: "office",
+    svgSuspectLinks: [
+      { selector: ".map-daryna-link", suspectId: "daryna" }
+    ],
+    clueTracks: [
+      {
+        evidenceId: "ev_olena_alibi",
+        routeFrom: "olena",
+        routeTo: "poi_okko",
+        cssClass: "map-clue-track-blue"
+      },
+      {
+        evidenceId: "ev_traffic_cam",
+        nodeIds: [
+          "apt_404",
+          "hub_lukianivka",
+          "marko",
+          "hub_naberezhna",
+          "hub_bridge_w",
+          "hub_bridge_e",
+          "poi_osokorky"
+        ],
+        cssClass: "map-clue-track-crimson",
+        label: { x: 688, y: 476, text: "22:44", style: "fill:#ff9a9a;font-weight:700;" }
+      }
+    ],
     nodes: {
       apt_404: { x: 140, y: 152 },
       daryna: { x: 282, y: 186 },
@@ -2170,6 +2418,9 @@ window.CASE_DATA = {
         x: 140,
         y: 152,
         cta: "🔑 Оглянути квартиру",
+        enterLabel: "🔑 Увійти у квартиру № 404",
+        walkEnterLabel: "🚶 Перейти у квартиру № 404 →",
+        driveEnterLabel: "🚗 Поїхати у квартиру № 404 →",
         desc: "Місце зникнення Соломії Кравчук. П’ять нічних кімнат, застиглий вечір 14 листопада і речові докази, які проґавила поліція."
       },
       {
@@ -2204,6 +2455,8 @@ window.CASE_DATA = {
         x: 282,
         y: 186,
         cta: "🗣️ Почати допит",
+        walkModeMatch: "пішки по поверху",
+        walkEnterLabel: "🚶 Перейти в кв. 405 на допит →",
         desc: "Квартира № 405 на тому самому поверсі, навпроти дверей Соломії.",
         descAfterEvidence: {
           ev_vault_1910: "Квартира навпроти, звідки почалася найризикованіша частина «Плану В». Тепер ти знаєш справжнє прізвище Дарини."
@@ -2272,6 +2525,12 @@ window.CASE_DATA = {
       {
         id: "poi_okko",
         type: "clue_poi",
+        pinClass: "poi-alibi",
+        poiBehavior: "lightbox",
+        poiChipClass: "green",
+        poiChipText: "✓ ПЕРЕВІРЕНЕ АЛІБІ",
+        poiPrimaryLabel: "🧾 Відкрити квитанцію АЗС OKKO",
+        poiTravelOnlyLabel: "🚗 Прокласти маршрут по трасі",
         requiresEvidence: "ev_olena_alibi",
         evidenceId: "ev_olena_alibi",
         title: "АЗС OKKO · 42-й км траси",
@@ -2289,6 +2548,11 @@ window.CASE_DATA = {
       {
         id: "poi_osokorky",
         type: "clue_poi",
+        poiBehavior: "verdict",
+        poiChipClass: "crimson",
+        poiChipText: "🚨 ГАРЯЧИЙ СЛІД",
+        poiPrimaryLabel: "⚖️ Перейти до фінального вердикту",
+        poiSecondaryLightboxLabel: "🚘 Відкрити зведення камер мосту",
         requiresEvidence: "ev_traffic_cam",
         evidenceId: "ev_traffic_cam",
         title: "Осокорки · Слід седана",
@@ -2305,4 +2569,8 @@ window.CASE_DATA = {
       }
     ]
   }
-};
+  };
+
+  window.CASE_DATA = CASE_01_DATA;
+  SLID.registerCase("case-01", { data: CASE_01_DATA });
+})((window.SLID = window.SLID || {}));
