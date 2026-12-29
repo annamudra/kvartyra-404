@@ -1,9 +1,9 @@
 // ============================================================================
-// «КВАРТИРА № 404» v3.7.5 — Рушій гри (карта Києва, офіс, iPhone, CCTV, допити)
+// «КВАРТИРА № 404» v3.7.6 — Рушій гри (карта Києва, офіс, iPhone, CCTV, допити)
 // ============================================================================
 
 (function () {
-  const APP_VERSION = "3.7.5";
+  const APP_VERSION = "3.7.6";
   const DATA = window.CASE_DATA;
   // Стабільний ключ збережень у localStorage — не змінювати без міграції, щоб не втратити прогрес гравців
   const STORAGE_KEY = "kvartyra404_save_v2";
@@ -4366,6 +4366,9 @@
       (suspect.id === "olena" || suspect.id === "daryna" || suspect.id === "roman")
     ) {
       discoverSuspect("marko", `впізнання на кадрі 21:40 (${suspect.name})`);
+    }
+    if (evidenceId === "ev_cctv_fake" && suspect.id === "daryna") {
+      discoverSuspect("marko", `впізнання на кадрі 22:14 (${suspect.name})`);
     }
     if (
       evidenceId === "ev_cctv_roman_in" &&
