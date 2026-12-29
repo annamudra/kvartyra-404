@@ -1,9 +1,9 @@
 // ============================================================================
-// «КВАРТИРА № 404» v3.6.5 — Рушій гри (карта Києва, офіс, iPhone, CCTV, допити)
+// «КВАРТИРА № 404» v3.7.0 — Рушій гри (карта Києва, офіс, iPhone, CCTV, допити)
 // ============================================================================
 
 (function () {
-  const APP_VERSION = "3.6.5";
+  const APP_VERSION = "3.7.0";
   const DATA = window.CASE_DATA;
   // Стабільний ключ збережень у localStorage — не змінювати без міграції, щоб не втратити прогрес гравців
   const STORAGE_KEY = "kvartyra404_save_v2";
@@ -71,7 +71,9 @@
     ],
     ev_torn_note: [{ id: "roman", reason: "записка-погроза від «Атлант-Буд»" }],
     ev_parking_log: [{ id: "roman", reason: "пропуск СБ (Кривоніс) у паркінгу" }],
+    ev_cctv_roman_in: [{ id: "roman", reason: "кадр камери під’їзду о 22:48" }],
     ev_chat_marko: [{ id: "marko", reason: "листування в iPhone" }],
+    ev_cctv_marko_in: [{ id: "marko", reason: "кадр камери під’їзду о 21:40" }],
     ev_smart_speaker: [{ id: "marko", reason: "пристрій Marko-iPhone у Wi-Fi кв. 404" }],
     ev_vault_4827: [{ id: "marko", reason: "обліковий запис m.dorosh_sys у нотатці" }],
     ev_dvr_log: [{ id: "marko", reason: "сервісний логін фірми Марка Дороша" }],
@@ -1451,7 +1453,7 @@
   }
 
   function getSurveillanceCluesProgress() {
-    const ids = ["ev_cctv_impostor", "ev_cctv_fake", "ev_parking_log"];
+    const ids = ["ev_cctv_marko_in", "ev_cctv_fake", "ev_cctv_roman_in", "ev_cctv_impostor", "ev_parking_log"];
     return { found: ids.filter(hasEvidence).length, total: ids.length };
   }
 
@@ -3645,16 +3647,17 @@
 
     let bottomHtml = "";
     if (isSolved) {
+      const confirmedPrefix = frame.analysis.confirmedPrefix || "✓ ЕКСПЕРТИЗА ПІДТВЕРДЖЕНА:";
       bottomHtml = `
         <div class="forensic-confirmed">
-          <strong>✓ ЕКСПЕРТИЗА ПІДТВЕРДЖЕНА:</strong> ${escapeHtml(frame.analysis.foundText)}
+          <strong>${escapeHtml(confirmedPrefix)}</strong> ${escapeHtml(frame.analysis.foundText)}
         </div>
       `;
     } else {
       bottomHtml = `
         <div class="forensic-box">
           <h4>🔎 Вільний огляд кадру</h4>
-          <p>Якщо помічаєш на зображенні підозрілу деталь або нестиковку — клікни прямо по ній на кадрі (також зручно порівнювати 2 кадри поруч).</p>
+          <p>Якщо помічаєш на зображенні важливу особу, підозрілу деталь або нестиковку — клікни прямо по ній на кадрі (також зручно порівнювати 2 кадри поруч).</p>
           <div id="forensic-feedback" class="forensic-feedback"></div>
         </div>
       `;
@@ -3694,7 +3697,10 @@
         if (hit) {
           SFX.forensicHit();
           collectEvidence(frame.analysis.evidenceId, true);
-          showToast("АНОМАЛІЮ ВИЯВЛЕНО!", DATA.evidence[frame.analysis.evidenceId].title);
+          showToast(
+            frame.analysis.toastTitle || "АНОМАЛІЮ ВИЯВЛЕНО!",
+            DATA.evidence[frame.analysis.evidenceId].title
+          );
           renderSurveillance();
         } else {
           SFX.forensicMiss();
@@ -4047,6 +4053,8 @@
       ev_olena_alibi: `<img loading="lazy" decoding="async" src="assets/portrait-olena.jpg" alt="" class="present-thumb-img" />`,
       ev_dvr_log: `<img loading="lazy" decoding="async" src="assets/portrait-roman.jpg" alt="" class="present-thumb-img" />`,
       ev_traffic_cam: `<img loading="lazy" decoding="async" src="assets/portrait-roman.jpg" alt="" class="present-thumb-img" />`,
+      ev_cctv_marko_in: `<img loading="lazy" decoding="async" src="assets/cctv-2140.jpg" alt="" class="present-thumb-img" />`,
+      ev_cctv_roman_in: `<img loading="lazy" decoding="async" src="assets/cctv-2248.jpg" alt="" class="present-thumb-img" />`,
       ev_cctv_impostor: `<img loading="lazy" decoding="async" src="assets/cctv-0042.jpg" alt="" class="present-thumb-img" />`,
       ev_cctv_fake: `<img loading="lazy" decoding="async" src="assets/cctv-2214.jpg" alt="" class="present-thumb-img" />`,
       ev_gallery_clues: `<img loading="lazy" decoding="async" src="assets/photo-restaurant.jpg" alt="" class="present-thumb-img" />`
@@ -4182,6 +4190,11 @@
           : "У галереї Соломії знайшлися довідка з травмпункту, креслення датчика S-4827 і фото Олени з юристом «Атлант-Буду». Що скажете?",
       ev_vault_1910: "Я розшифрувала захищену нотатку Соломії: сусідка Дарина виявилася сестрою загиблого інженера Гнатюка, і вони готували «План В».",
       ev_vault_4827: "Я розшифрувала серверний лог датчика S-4827: 19 жовтня під логіном m.dorosh_sys підробили показники й стерли відео за $80 000.",
+      ev_cctv_marko_in: "На камері під’їзду о 21:40 зафіксовано, як Марко Дорош заходить у будинок Соломії. Що ви про це знаєте?",
+      ev_cctv_roman_in:
+        suspect.id === "roman"
+          ? "Подивіться на кадр під’їзду о 22:48: на ньому чітко видно, як ви заходите в будинок Соломії, хоча на початку розмови ви це заперечували. Прокоментуєте?"
+          : "На камері під’їзду о 22:48 зафіксовано, як Роман Кривоніс заходить у будинок Соломії. Що ви про це скажете?",
       ev_cctv_impostor: "Подивіться на кадр під’їзду о 00:42: жінка в червоному пальті на 10 см вища за Соломію і йде рівно, без жодної кульгавості.",
       ev_cctv_fake: "Подивіться на кадр о 22:14: у ту ніч лила злива й у холі стояв жовтий знак, а тут сухо й підлога порожня. Цей запис підробили.",
       ev_parking_log: "Ось журнал шлагбаума: о 21:36 за перепусткою кв. 404 заїхав сірий седан, о 22:21 виїхав, а о 22:45 заїхав чорний Land Cruiser.",
@@ -4232,6 +4245,11 @@
         suspect.id === "marko"
           ? "Подивись на цей серверний лог датчика S-4827: 19 жовтня під твоїм логіном m.dorosh_sys підробили показники й стерли відео за $80 000."
           : "Я розшифрувала серверний лог датчика S-4827: 19 жовтня під логіном m.dorosh_sys Марко підробив показники й стер відео за $80 000.",
+      ev_cctv_marko_in:
+        suspect.id === "marko"
+          ? "Подивись на кадр під’їзду о 21:40: на ньому чітко видно, як ти заходиш у будинок Соломії ввечері 14 листопада. То ти все-таки був там?"
+          : "На камері під’їзду о 21:40 зафіксовано, як Марко Дорош заходить у будинок Соломії. Що скажеш?",
+      ev_cctv_roman_in: "Подивись на кадр під’їзду о 22:48: у будинок Соломії заходить Роман Кривоніс із «Атлант-Буду». Що ти про це скажеш?",
       ev_cctv_impostor: "Подивись на кадр під’їзду о 00:42: жінка в червоному пальті на 10 см вища за Соломію і йде рівно, без жодної кульгавості.",
       ev_cctv_fake: "Подивись на кадр о 22:14: у ту ніч лила злива й у холі стояв жовтий знак, а тут сухо й порожньо. Цей кадр підмінили.",
       ev_parking_log: "Ось журнал шлагбаума: о 21:36 за перепусткою кв. 404 заїхав сірий седан, а о 22:21 виїхав. Що ти на це скажеш?",
@@ -4593,6 +4611,30 @@
             <div class="ev-prev-vault-sub">CAMERA_FLOOR_9 WIPED · Переказ $80,000</div>
           </div>`;
 
+      case "ev_cctv_marko_in":
+        return `
+          <div class="ev-preview ev-prev-cctv">
+            <img loading="lazy" decoding="async" src="assets/cctv-2140.jpg" alt="Камера 21:40" class="ev-prev-bg-img" />
+            <div class="ev-prev-cctv-scan"></div>
+            <div class="ev-prev-cctv-hud">
+              <span class="cctv-rec">● REC 21:40:12</span>
+              <span class="cctv-tag">ВХІД · МАРКО</span>
+            </div>
+            <div class="ev-prev-cctv-foot">CAM_ENTRANCE_01 · Злива, жовтий знак на місці</div>
+          </div>`;
+
+      case "ev_cctv_roman_in":
+        return `
+          <div class="ev-preview ev-prev-cctv">
+            <img loading="lazy" decoding="async" src="assets/cctv-2248.jpg" alt="Камера 22:48" class="ev-prev-bg-img" />
+            <div class="ev-prev-cctv-scan"></div>
+            <div class="ev-prev-cctv-hud">
+              <span class="cctv-rec">● REC 22:48:31</span>
+              <span class="cctv-tag">ВХІД · КРИВОНІС</span>
+            </div>
+            <div class="ev-prev-cctv-foot">CAM_ENTRANCE_01 · СБ «Атлант-Буд» у холі</div>
+          </div>`;
+
       case "ev_cctv_impostor":
         return `
           <div class="ev-preview ev-prev-cctv">
@@ -4834,7 +4876,12 @@
           }
         };
       }
-    } else if (ev.id === "ev_cctv_impostor" || ev.id === "ev_cctv_fake") {
+    } else if (
+      ev.id === "ev_cctv_impostor" ||
+      ev.id === "ev_cctv_fake" ||
+      ev.id === "ev_cctv_marko_in" ||
+      ev.id === "ev_cctv_roman_in"
+    ) {
       const frame = DATA.surveillance.cctvFrames.find((f) => f.analysis && f.analysis.evidenceId === ev.id);
       if (frame) {
         const markersHtml = frame.analysis.markers
@@ -6281,7 +6328,7 @@
     if (!hasEvidence("ev_dvr_log")) {
       return {
         title: "Поговори з Романом Кривоносом із доказами в руках",
-        text: "Кривоніс заперечує, що був біля дому. Пред’яви йому записку-погрозу з-під килимка або журнал шлагбаума — колишній слідчий розкриє важливий технічний слід."
+        text: "Кривоніс заперечує, що був біля дому. Пред’яви йому записку-погрозу з-під килимка, кадр 22:48 із камер під’їзду або журнал шлагбаума — колишній слідчий розкриє важливий технічний слід."
       };
     }
     if (!hasEvidence("ev_traffic_cam")) {

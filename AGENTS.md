@@ -33,7 +33,7 @@
 ## 4. Коротка карта коду
 - `index.html` — усі екрани й модалки (Каталог «Слід», Пролог, Офіс, Карта Києва, Квартира, iPhone, CCTV, Допити, Блокнот/Картотека/Дошка/Вердикт) + підключення `style.css?v=X.Y.Z`, `data.js?v=X.Y.Z`, `app.js?v=X.Y.Z`.
 - `data.js` — база Справи № 01 (`window.CASE_DATA`):
-  - `meta` (версія, жертва), `evidence` (26 експонатів), `apartmentRooms` (5 кімнат, 16 зон), `phone` (iMessage, дзвінки, фото, нотатки, календар, голосові), `surveillance` (4 кадри CCTV, шлагбаум, DVR), `suspects` (4 підозрюваних + 100% реакцій/конфронтацій на докази), `board` (16 карток, 9 ниток), `timeline`, `fullReconstruction`, `storyEvents`, `verdict` (5 питань, 5 кінцівок), `cityMap`.
+  - `meta` (версія, жертва), `evidence` (28 експонатів), `apartmentRooms` (5 кімнат, 16 зон), `phone` (iMessage, дзвінки, фото, нотатки, календар, голосові), `surveillance` (4 кадри CCTV з фіксацією/експертизою, шлагбаум, DVR), `suspects` (4 підозрюваних + 100% реакцій/конфронтацій на докази), `board` (16 карток, 9 ниток), `timeline`, `fullReconstruction`, `storyEvents`, `verdict` (5 питань, 5 кінцівок), `cityMap`.
 - `app.js` — рушій гри:
   - стан і `localStorage` (`L1–L232`), SFX/дощ (`L233–L390`), фігуранти/докази/Lightbox/`storyEvents` (`L391–L916`),
   - Квартира (`L917–L1196`), Карта Києва (`L1197–L2111`), Офіс (`L2112–L2315`),
