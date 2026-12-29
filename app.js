@@ -1,9 +1,9 @@
 // ============================================================================
-// «КВАРТИРА № 404» v3.7.10 — Рушій гри (карта Києва, офіс, iPhone, CCTV, допити)
+// «КВАРТИРА № 404» v3.7.11 — Рушій гри (карта Києва, офіс, iPhone, CCTV, допити)
 // ============================================================================
 
 (function () {
-  const APP_VERSION = "3.7.10";
+  const APP_VERSION = "3.7.11";
   const DATA = window.CASE_DATA;
   // Стабільний ключ збережень у localStorage — не змінювати без міграції, щоб не втратити прогрес гравців
   const STORAGE_KEY = "kvartyra404_save_v2";
@@ -4380,11 +4380,10 @@
     }
     if (
       suspect.id === "marko" &&
-      (evidenceId === "ev_bathroom_meds" ||
-        (match &&
-          match.id === "m_b2" &&
-          !state.brokenConfrontations["m_b3"] &&
-          (evidenceId === "ev_wine_glasses" || evidenceId === "ev_blister_trash")))
+      match &&
+      match.id === "m_b2" &&
+      !state.brokenConfrontations["m_b3"] &&
+      (evidenceId === "ev_wine_glasses" || evidenceId === "ev_blister_trash")
     ) {
       discoverSuspect("daryna", "згадка Марка про сусідку з кв. 405");
     }
