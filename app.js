@@ -1,9 +1,9 @@
 // ============================================================================
-// «КВАРТИРА № 404» v3.7.2 — Рушій гри (карта Києва, офіс, iPhone, CCTV, допити)
+// «КВАРТИРА № 404» v3.7.3 — Рушій гри (карта Києва, офіс, iPhone, CCTV, допити)
 // ============================================================================
 
 (function () {
-  const APP_VERSION = "3.7.2";
+  const APP_VERSION = "3.7.3";
   const DATA = window.CASE_DATA;
   // Стабільний ключ збережень у localStorage — не змінювати без міграції, щоб не втратити прогрес гравців
   const STORAGE_KEY = "kvartyra404_save_v2";
@@ -3584,7 +3584,7 @@
         <p>${hasReport ? escapeHtml(DATA.evidence.ev_police_report.detail) : "Файл ще не оглянуто. Перевір документи на столі у своєму офісі детектива."}</p>
       </div>
       <div class="extra-file-card ${hasAlibi ? "unlocked" : ""}">
-        <strong>${hasAlibi ? "⛽ Квитанція АЗС OKKO — Алібі Олени (00:28)" : "🔒 Додатковий матеріал № 1"}</strong>
+        <strong>${hasAlibi ? "⛽ Квитанція АЗС OKKO — Олена (00:28)" : "🔒 Додатковий матеріал № 1"}</strong>
         <p>${hasAlibi ? escapeHtml(DATA.evidence.ev_olena_alibi.detail) : "Файл ще не отримано. Може з’явитися під час подальшого розслідування."}</p>
       </div>
       <div class="extra-file-card ${hasDvr ? "unlocked" : ""}">
@@ -4525,7 +4525,7 @@
               <span class="foil-dots"><i></i><i></i> 2/2 ПОРОЖНІ</span>
             </div>
             <div class="ev-prev-foil-bar">
-              <span>15 мг · подвійна доза</span>
+              <span>2 порожні чарунки · ZOP-7.5</span>
               <strong>🥄 Порошок на ложці</strong>
             </div>
           </div>`;
@@ -4543,7 +4543,7 @@
       case "ev_bathroom_meds":
         return `
           <div class="ev-preview ev-prev-meds">
-            <div class="ev-prev-meds-head"><span>✚ ДОМАШНЯ АПТЕЧКА</span><span class="meds-ok">✓ БЕЗ СНОДІЙНИХ</span></div>
+            <div class="ev-prev-meds-head"><span>✚ ДОМАШНЯ АПТЕЧКА</span><span class="meds-ok">ОГЛЯД ШАФКИ</span></div>
             <div class="ev-prev-meds-items"><span>Ібупрофен</span><span>Бинт 13.11</span><span>Гель</span><span>Вітамін D</span></div>
           </div>`;
 
@@ -4683,7 +4683,7 @@
             <img loading="lazy" decoding="async" src="assets/portrait-olena.jpg" alt="Олена Савченко" class="ev-prev-avatar" />
             <div class="ev-prev-chat-body">
               <div class="ev-prev-chat-name">АЗС OKKO · Квитанція <span>15.11 · 00:28</span></div>
-              <div class="ev-prev-bubble">42-й км Житомирської траси · Залізне алібі</div>
+              <div class="ev-prev-bubble">42-й км Житомирської траси · дорога на Львів</div>
               <div class="ev-prev-voice-chip ok">✓ Підтверджено чеком банку</div>
             </div>
           </div>`;
