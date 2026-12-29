@@ -1,9 +1,9 @@
 // ============================================================================
-// «КВАРТИРА № 404» v3.6.4 — Рушій гри (карта Києва, офіс, iPhone, CCTV, допити)
+// «КВАРТИРА № 404» v3.6.5 — Рушій гри (карта Києва, офіс, iPhone, CCTV, допити)
 // ============================================================================
 
 (function () {
-  const APP_VERSION = "3.6.4";
+  const APP_VERSION = "3.6.5";
   const DATA = window.CASE_DATA;
   // Стабільний ключ збережень у localStorage — не змінювати без міграції, щоб не втратити прогрес гравців
   const STORAGE_KEY = "kvartyra404_save_v2";
@@ -4265,10 +4265,26 @@
 
     if (match) {
       const alreadyBroken = Boolean(state.brokenConfrontations[match.id]);
+      const missingRefQuestion =
+        Boolean(match.refQuestionId) && !state.askedQuestions[match.refQuestionId];
+      const matchTitle =
+        missingRefQuestion && match.titleBeforeQuestion ? match.titleBeforeQuestion : match.title;
       let reactionText =
-        (match.reactionsByEvidence && match.reactionsByEvidence[evidenceId]) || match.reaction;
+        (missingRefQuestion &&
+          match.reactionsBeforeQuestion &&
+          match.reactionsBeforeQuestion[evidenceId]) ||
+        (match.reactionsByEvidence && match.reactionsByEvidence[evidenceId]) ||
+        match.reaction;
       if (match.afterBreak) {
         for (const [bId, map] of Object.entries(match.afterBreak)) {
+          if (state.brokenConfrontations[bId] && map[evidenceId]) {
+            reactionText = map[evidenceId];
+            break;
+          }
+        }
+      }
+      if (missingRefQuestion && match.afterBreakBeforeQuestion) {
+        for (const [bId, map] of Object.entries(match.afterBreakBeforeQuestion)) {
           if (state.brokenConfrontations[bId] && map[evidenceId]) {
             reactionText = map[evidenceId];
             break;
@@ -4279,7 +4295,7 @@
       SFX.contradictionBoom();
       state.dialogueHistory[suspect.id].push({
         kind: "breakthrough",
-        speaker: `💥 ВИКРИТТЯ: ${match.title.toUpperCase()} · ${suspect.name}`,
+        speaker: `💥 ВИКРИТТЯ: ${matchTitle.toUpperCase()} · ${suspect.name}`,
         text: reactionText
       });
       if (match.unlocksEvidence) {
@@ -4287,7 +4303,7 @@
         showToast("ОТРИМАНО НОВИЙ ФАЙЛ", DATA.evidence[match.unlocksEvidence].title);
       }
       if (!alreadyBroken) {
-        showToast("СУПЕРЕЧНІСТЬ ВИКРИТО!", `${suspect.name}: ${match.title}`);
+        showToast("СУПЕРЕЧНІСТЬ ВИКРИТО!", `${suspect.name}: ${matchTitle}`);
       }
     } else {
       SFX.forensicMiss();
@@ -4318,6 +4334,9 @@
 
     if (suspect.id === "roman" && match && match.id === "r_b1") {
       discoverSuspect("daryna", "свідчення Кривоноса про сусідку з кв. 405");
+    }
+    if (suspect.id === "daryna" && match && match.id === "d_b1") {
+      discoverSuspect("roman", "свідчення Дарини про чоловіка з «Атлант-Буду»");
     }
     if ((suspect.id === "olena" || suspect.id === "daryna") && evidenceId === "ev_usb_adapter") {
       discoverSuspect("marko", "розшифровка ініціалів «M.D.» на допиті");
