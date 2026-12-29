@@ -1,9 +1,9 @@
 // ============================================================================
-// «КВАРТИРА № 404» v3.6.1 — Рушій гри (карта Києва, офіс, iPhone, CCTV, допити)
+// «КВАРТИРА № 404» v3.6.2 — Рушій гри (карта Києва, офіс, iPhone, CCTV, допити)
 // ============================================================================
 
 (function () {
-  const APP_VERSION = "3.6.1";
+  const APP_VERSION = "3.6.2";
   const DATA = window.CASE_DATA;
   // Стабільний ключ збережень у localStorage — не змінювати без міграції, щоб не втратити прогрес гравців
   const STORAGE_KEY = "kvartyra404_save_v2";
@@ -3770,7 +3770,14 @@
   }
 
   function renderInterrogations(animateLast = false) {
-    if (!animateLast) cancelTypewriter();
+    if (typewriterTimer) {
+      clearInterval(typewriterTimer);
+      typewriterTimer = null;
+    }
+    if (!animateLast && typewriterFinishFn) {
+      typewriterFinishFn();
+    }
+    typewriterFinishFn = null;
 
     const discoveredSuspects = getDiscoveredSuspects();
     const undiscoveredSuspects = getUndiscoveredSuspects();
@@ -3933,23 +3940,28 @@
       const target = document.getElementById("typewriter-target");
       if (target) {
         let i = 0;
+        let localTimer = null;
         const finish = () => {
-          if (typewriterTimer) clearInterval(typewriterTimer);
-          typewriterTimer = null;
+          if (localTimer) {
+            clearInterval(localTimer);
+            if (typewriterTimer === localTimer) typewriterTimer = null;
+            localTimer = null;
+          }
           target.textContent = fullText;
           logEl.scrollTop = logEl.scrollHeight;
         };
         typewriterFinishFn = finish;
-        typewriterTimer = setInterval(() => {
+        localTimer = setInterval(() => {
           i += 3;
           if (i >= fullText.length) {
             finish();
-            typewriterFinishFn = null;
+            if (typewriterFinishFn === finish) typewriterFinishFn = null;
           } else {
             target.textContent = fullText.slice(0, i);
             logEl.scrollTop = logEl.scrollHeight;
           }
         }, 16);
+        typewriterTimer = localTimer;
       }
     }
 
