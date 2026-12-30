@@ -118,10 +118,10 @@
 
       case "ev_balcony_recorder":
         return `
-          <div class="ev-preview ev-prev-recorder">
-            <div class="ev-prev-rec-head"><span class="rec-led">● REC 14.11 · 16:40</span><span>ЛОДЖІЯ · АРХІВ</span></div>
-            <div class="ev-prev-rec-quote">«Не вірте версії про втечу. О 21:40 прийде людина…»</div>
-            <div class="ev-prev-rec-wave" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+          <div class="ev-preview ev-prev-news">
+            <div class="ev-prev-news-head">ЛОДЖІЯ · АРХІВНА КОРОБКА (13.11)</div>
+            <div class="ev-prev-news-title">Паперовий дублікат «ЖК Східний»</div>
+            <div class="ev-prev-red-note">📦 Секція Б · акти приймання · скарги Гнатюка</div>
           </div>`;
 
       case "ev_chat_marko":
