@@ -59,7 +59,7 @@
       case "ev_wine_glasses":
         return `
           <div class="ev-preview ev-prev-lab">
-            <div class="ev-prev-lab-top"><span>ХІМІЧНИЙ ЕКСПРЕС-ТЕСТ</span><span class="ev-prev-alert-dot">● ПОЗИТИВНО</span></div>
+            <div class="ev-prev-lab-top"><span>ТОКСИКОЛОГІЧНИЙ СКРИНІНГ</span><span class="ev-prev-alert-dot">● ПОЗИТИВНО</span></div>
             <div class="ev-prev-lab-bar"><span>Келих № 2 · вино + осад</span><strong>ЗОПІКЛОН</strong></div>
           </div>`;
 
