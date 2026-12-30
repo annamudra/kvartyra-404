@@ -491,7 +491,12 @@
       state.presentedTo[suspect.id].push(evidenceId);
     }
 
-    const match = suspect.confrontations.find((c) => c.evidenceIds.includes(evidenceId));
+    const match = suspect.confrontations.find((c) => {
+      if (!c.evidenceIds.includes(evidenceId)) return false;
+      const reqBreak = c.requiresBreakByEvidence && c.requiresBreakByEvidence[evidenceId];
+      if (reqBreak && !state.brokenConfrontations[reqBreak]) return false;
+      return true;
+    });
     const formal = Boolean(suspect.formalAddress);
     const presentLine =
       ctx.rules && typeof ctx.rules.buildDetectivePresentLine === "function"
@@ -509,7 +514,9 @@
       const missingRefQuestion =
         Boolean(match.refQuestionId) && !state.askedQuestions[match.refQuestionId];
       const matchTitle =
-        missingRefQuestion && match.titleBeforeQuestion ? match.titleBeforeQuestion : match.title;
+        (missingRefQuestion && match.titleBeforeQuestion) ||
+        (match.titleByEvidence && match.titleByEvidence[evidenceId]) ||
+        match.title;
       let reactionText =
         (missingRefQuestion &&
           match.reactionsBeforeQuestion &&
