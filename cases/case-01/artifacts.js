@@ -365,7 +365,7 @@
 [14.11 · 22:09:52] CMD: INJECT_ARCHIVE_STREAM(target=CAM_ENTRANCE_01, duration=30m)
 [14.11 · 22:10:03] STATUS: STREAM_REPLACED · TIMESTAMP_OVERLAY=ON
 [14.11 · 22:40:00] STATUS: LIVE_FEED_RESTORED</pre>
-            <div class="clue-callout">💻 За свідченням Романа Кривоноса, систему відеонагляду цього ЖК два роки тому встановлювала ІТ-компанія Марка Дороша.</div>
+            <div class="clue-callout">💻 За даними Романа Кривоноса, систему відеонагляду цього ЖК встановлювала підрядна компанія з кібербезпеки на Подолі.</div>
           </div>`,
         jumpBtn: null
       };
