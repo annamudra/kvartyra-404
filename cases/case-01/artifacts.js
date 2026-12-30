@@ -51,7 +51,7 @@
           <div class="ev-preview ev-prev-term">
             <div class="ev-prev-term-line">[22:09:04] RM -RF /S_BACKUP/* (FORCE)</div>
             <div class="ev-prev-term-row">
-              <span class="ev-prev-metal">🔌 USB-C «M.D.»</span>
+              <span class="ev-prev-metal">💻 MacBook · 14.11</span>
               <span class="ev-prev-term-warn">UNSAFE_EJECT</span>
             </div>
           </div>`;
@@ -65,13 +65,9 @@
 
       case "ev_pharmacy_receipt":
         return `
-          <div class="ev-preview ev-prev-receipt">
-            <div class="ev-prev-stub">
-              <div class="stub-title">АПТЕКА «ФАРМАЦІЯ» № 12</div>
-              <div class="stub-row"><span>14.11 · 18:40</span><strong>ZOP-7.5</strong></div>
-              <div class="stub-sub">вул. Сагайдачного, 24 · ГОТІВКА</div>
-            </div>
-            <div class="ev-prev-side-tag">💍 Зламана<br/>сережка</div>
+          <div class="ev-preview ev-prev-meds">
+            <div class="ev-prev-meds-head"><span>💍 ДИВАН · ВІТАЛЬНЯ</span><span class="meds-ok">ЗНАХІДКА</span></div>
+            <div class="ev-prev-meds-items"><span>Срібне кільце</span><span>Зігнута застібка</span><span>За подушкою</span></div>
           </div>`;
 
       case "ev_torn_note":
@@ -101,19 +97,6 @@
               <div class="pass-sub">27.03.1994 · до 2031</div>
             </div>
             <div class="ev-prev-side-tag">🛏️ Лежить<br/>у спальні</div>
-          </div>`;
-
-      case "ev_blister_trash":
-        return `
-          <div class="ev-preview ev-prev-foil">
-            <div class="ev-prev-foil-top">
-              <span>БЛІСТЕР ZOP-7.5</span>
-              <span class="foil-dots"><i></i><i></i> 2/2 ПОРОЖНІ</span>
-            </div>
-            <div class="ev-prev-foil-bar">
-              <span>2 порожні чарунки · ZOP-7.5</span>
-              <strong>🥄 Порошок на ложці</strong>
-            </div>
           </div>`;
 
       case "ev_fridge_plans":
