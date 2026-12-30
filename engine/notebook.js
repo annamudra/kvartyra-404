@@ -78,6 +78,7 @@
     const status = getEvidenceMetaStatus(ev.id);
     let artifactBody = "";
     let jumpBtn = null;
+    let hideDetail = false;
 
     // 1. Зона місця події (усі кімнати)
     const zoneHit = SLID.findZoneByEvidenceId(ev.id);
@@ -98,6 +99,7 @@
       if (custom) {
         artifactBody = custom.artifactBody || "";
         jumpBtn = custom.jumpBtn || null;
+        hideDetail = Boolean(custom.hideDetail);
       }
     }
 
@@ -245,7 +247,6 @@
               </div>
               ${markersHtml}
             </div>
-            <div class="clue-callout" style="margin-top:12px;">${escapeHtml(frame.analysis.foundText)}</div>
           </div>`;
         jumpBtn = {
           label: "📹 Відкрити кадр у розділі «Камери»",
@@ -257,6 +258,7 @@
           }
         };
       } else if (surv.parkingEvidenceId && ev.id === surv.parkingEvidenceId) {
+        hideDetail = true;
         artifactBody = `
           <div class="doc-artifact doc-terminal">
             <div class="doc-head">${escapeHtml(surv.parkingLightboxHead || "ЖУРНАЛ ПРОПУСКНОГО ПУНКТУ")}</div>
@@ -308,10 +310,14 @@
 
         <div class="ev-lb-artifact">${artifactBody}</div>
 
-        <div class="ev-lb-note">
-          <div class="ev-lb-note-label">ПРОТОКОЛ ФІКСАЦІЇ</div>
-          <p>${escapeHtml(ev.detail)}</p>
-        </div>
+        ${
+          !hideDetail && ev.detail
+            ? `<div class="ev-lb-note">
+                <div class="ev-lb-note-label">ПРОТОКОЛ ФІКСАЦІЇ</div>
+                <p>${escapeHtml(ev.detail)}</p>
+              </div>`
+            : ""
+        }
 
         ${
           jumpBtn || status.isBoardNode
