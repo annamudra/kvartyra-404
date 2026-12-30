@@ -96,7 +96,7 @@
             <img loading="lazy" decoding="async" src="${s.portrait}" alt="${escapeHtml(s.name)}" />
             <div>
               <div class="suspect-tab-name">${escapeHtml(s.name)}</div>
-              <div class="suspect-tab-meta">${escapeHtml(s.height)} · ${s.age} р.</div>
+              <div class="suspect-tab-meta">${s.height ? `${escapeHtml(s.height)} · ` : ""}${s.age} р.</div>
               <span class="suspect-breaks-pill">Викрито: ${broken} / ${s.confrontations.length}</span>
             </div>
           </button>
@@ -190,7 +190,7 @@
           <div class="dossier-role">${escapeHtml(suspect.role)}</div>
           <div class="dossier-stats">
             <span class="stat-chip">Вік: ${suspect.age}</span>
-            <span class="stat-chip">Зріст: ${escapeHtml(suspect.height)}</span>
+            ${suspect.height ? `<span class="stat-chip">Зріст: ${escapeHtml(suspect.height)}</span>` : ""}
           </div>
           ${suspectTwistsHtml}
           <p class="dossier-bio">${escapeHtml(suspect.bio)}</p>

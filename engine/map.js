@@ -710,7 +710,7 @@
       statsHtml = `
         <div class="map-insp-stats">
           <span class="stat-chip">Викрито: ${broken} / ${s.confrontations.length}</span>
-          <span class="stat-chip">Зріст: ${escapeHtml(s.height)}</span>
+          ${s.height ? `<span class="stat-chip">Зріст: ${escapeHtml(s.height)}</span>` : ""}
           ${newQs > 0 ? `<span class="stat-chip" style="color:#f8d48b;">✨ Нові питання: ${newQs}</span>` : ""}
         </div>
         <div class="pressure-box" style="margin-bottom:12px;">

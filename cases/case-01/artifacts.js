@@ -35,7 +35,7 @@
             <div class="ev-prev-paper-head">НПУ · РАПОРТ № 404/11</div>
             <div class="ev-prev-police-stamp">ЗАКРИТО</div>
             <div class="ev-prev-paper-sub">Версія: від’їзд до Варшави о 00:42</div>
-            <div class="ev-prev-paper-meta">Кравчук С.І. · 27.03.1994 · <strong>164 см</strong></div>
+            <div class="ev-prev-paper-meta">Кравчук С.І. · 27.03.1994 · без авто</div>
           </div>`;
 
       case "ev_dossier_skhidnyi":
@@ -238,7 +238,7 @@
             <div class="ev-prev-cctv-scan"></div>
             <div class="ev-prev-cctv-hud">
               <span class="cctv-rec">● REC 00:42:19</span>
-              <span class="cctv-tag">ВИХІД · ~174–175 СМ</span>
+              <span class="cctv-tag">ВИХІД · 00:42</span>
             </div>
             <div class="ev-prev-cctv-foot">CAM_ENTRANCE_01 · Червоне пальто, рівний крок</div>
           </div>`;
@@ -337,7 +337,7 @@
             <div class="police-meta-grid">
               <div class="police-meta-item"><span>Особа</span><strong>Кравчук Соломія Ігорівна</strong></div>
               <div class="police-meta-item"><span>Дата народження</span><strong>27.03.1994 (31 рік)</strong></div>
-              <div class="police-meta-item"><span>Зріст (за паспортом)</span><strong>164 см</strong></div>
+              <div class="police-meta-item"><span>Статус перевірки</span><strong>Добровільний від’їзд (закрито за 48 год)</strong></div>
               <div class="police-meta-item"><span>Транспорт / адреса</span><strong>Без авто · ЖК «Берковецький Двір», кв. 404</strong></div>
             </div>
             <div class="police-facts-block">
