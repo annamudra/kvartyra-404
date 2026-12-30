@@ -109,9 +109,6 @@
     ) {
       SLID.discoverSuspect("marko", `впізнання на кадрі 21:40 (${suspect.name})`);
     }
-    if (evidenceId === "ev_cctv_fake" && suspect.id === "daryna") {
-      SLID.discoverSuspect("marko", `впізнання на кадрі 22:14 (${suspect.name})`);
-    }
     if (
       evidenceId === "ev_cctv_roman_in" &&
       (suspect.id === "olena" || suspect.id === "daryna" || suspect.id === "marko")

@@ -77,7 +77,7 @@
       case "ev_torn_note":
         return `
           <div class="ev-preview ev-prev-threat">
-            <div class="ev-prev-threat-quote">«Завтра о 10:00 оригінали мають бути в мене, інакше статтю читатимеш у реанімації.»</div>
+            <div class="ev-prev-threat-quote">«Завтра о 10:00 оригінали мають бути в мене, інакше пошкодуєш, що взагалі влізла в цю історію.»</div>
             <div class="ev-prev-threat-mark">ТИСНЕННЯ: АТЛАНТ-БУД</div>
           </div>`;
 
