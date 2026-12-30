@@ -148,7 +148,20 @@
         SLID.SFX.pinKey();
         if (targetCaseId && targetCaseId !== ctx.caseId && SLID.cases[targetCaseId]) {
           bootCase(targetCaseId);
-          SLID.updateCounters();
+          const deductionModal = document.getElementById("board-deduction-modal");
+    const closeDeductionBtn = document.getElementById("close-deduction-modal");
+    if (closeDeductionBtn && deductionModal) {
+      closeDeductionBtn.addEventListener("click", () => {
+        deductionModal.classList.add("hidden");
+      });
+    }
+    if (deductionModal) {
+      deductionModal.addEventListener("click", (e) => {
+        if (e.target === deductionModal) deductionModal.classList.add("hidden");
+      });
+    }
+
+    SLID.updateCounters();
           SLID.switchTab((ctx.state && ctx.state.activeTab) || "map");
         }
         document.getElementById("catalog-overlay").classList.add("hidden");
@@ -163,7 +176,20 @@
         const targetCaseId = btn.dataset.catalogRecon;
         if (targetCaseId && targetCaseId !== ctx.caseId && SLID.cases[targetCaseId]) {
           bootCase(targetCaseId);
-          SLID.updateCounters();
+          const deductionModal = document.getElementById("board-deduction-modal");
+    const closeDeductionBtn = document.getElementById("close-deduction-modal");
+    if (closeDeductionBtn && deductionModal) {
+      closeDeductionBtn.addEventListener("click", () => {
+        deductionModal.classList.add("hidden");
+      });
+    }
+    if (deductionModal) {
+      deductionModal.addEventListener("click", (e) => {
+        if (e.target === deductionModal) deductionModal.classList.add("hidden");
+      });
+    }
+
+    SLID.updateCounters();
           SLID.switchTab((ctx.state && ctx.state.activeTab) || "map");
         }
         document.getElementById("catalog-overlay").classList.add("hidden");
@@ -629,7 +655,8 @@
           "reconstruction-modal",
           "story-event-modal",
           "confirm-reset-modal",
-          "reading-modal"
+          "reading-modal",
+          "board-deduction-modal"
         ].forEach((id) => {
           const el = document.getElementById(id);
           if (el) el.classList.add("hidden");
@@ -656,6 +683,7 @@
         "story-event-modal",
         "confirm-reset-modal",
         "reading-modal",
+        "board-deduction-modal",
         "ending-modal",
         "prologue-overlay",
         "catalog-overlay"
@@ -683,6 +711,19 @@
         }
       }
     });
+
+    const deductionModal = document.getElementById("board-deduction-modal");
+    const closeDeductionBtn = document.getElementById("close-deduction-modal");
+    if (closeDeductionBtn && deductionModal) {
+      closeDeductionBtn.addEventListener("click", () => {
+        deductionModal.classList.add("hidden");
+      });
+    }
+    if (deductionModal) {
+      deductionModal.addEventListener("click", (e) => {
+        if (e.target === deductionModal) deductionModal.classList.add("hidden");
+      });
+    }
 
     SLID.updateCounters();
     SLID.switchTab(ctx.state.activeTab || "map");

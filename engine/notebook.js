@@ -717,6 +717,120 @@
     }
   }
 
+  function confirmBoardLink(match) {
+    const state = ctx.state;
+    if (!state || !match) return;
+    if (!state.boardLinksFound.includes(match.id)) {
+      state.boardLinksFound.push(match.id);
+      SLID.saveState();
+      SLID.updateCounters();
+      SLID.SFX.threadConnect();
+      SLID.showToast("ЗВ’ЯЗОК ПІДТВЕРДЖЕНО!", `🧵 ${match.title}`);
+    }
+    renderDetectiveBoard();
+  }
+
+  function shuffleArray(list) {
+    const copy = list.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = copy[i];
+      copy[i] = copy[j];
+      copy[j] = tmp;
+    }
+    return copy;
+  }
+
+  function openBoardDeductionModal(match) {
+    const data = ctx.data;
+    const modal = document.getElementById("board-deduction-modal");
+    const body = document.getElementById("board-deduction-body");
+    const titleEl = document.getElementById("deduction-modal-title");
+    const ded = match && match.deduction;
+
+    if (!modal || !body || !ded || !Array.isArray(ded.options) || !ded.options.length) {
+      confirmBoardLink(match);
+      return;
+    }
+
+    const escapeHtml = SLID.escapeHtml;
+    const evA = data && data.evidence ? data.evidence[match.pair[0]] : null;
+    const evB = data && data.evidence ? data.evidence[match.pair[1]] : null;
+    const labelA = evA ? `${evA.icon} ${escapeHtml(evA.short)}` : escapeHtml(match.pair[0]);
+    const labelB = evB ? `${evB.icon} ${escapeHtml(evB.short)}` : escapeHtml(match.pair[1]);
+
+    if (titleEl) {
+      titleEl.textContent = "Сформулюй висновок";
+    }
+
+    const shuffled = shuffleArray(ded.options);
+    body.innerHTML = `
+      <div class="deduction-pair">
+        <span class="deduction-chip">${labelA}</span>
+        <span class="deduction-thread-sep" aria-hidden="true">━━━</span>
+        <span class="deduction-chip">${labelB}</span>
+      </div>
+      <p class="deduction-question">${escapeHtml(ded.question)}</p>
+      <div class="deduction-options" role="group" aria-label="Варіанти висновку">
+        ${shuffled
+          .map(
+            (opt) => `
+          <button class="deduction-opt-btn" type="button" data-deduction-opt="${escapeHtml(opt.id)}">
+            ${escapeHtml(opt.text)}
+          </button>
+        `
+          )
+          .join("")}
+      </div>
+      <div id="deduction-feedback" class="deduction-feedback hidden" role="status" aria-live="polite"></div>
+    `;
+
+    const feedbackEl = body.querySelector("#deduction-feedback");
+    const optionButtons = Array.from(body.querySelectorAll(".deduction-opt-btn"));
+    let solved = false;
+
+    optionButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        if (solved || btn.disabled) return;
+        const opt = ded.options.find((item) => item.id === btn.dataset.deductionOpt);
+        if (!opt) return;
+
+        if (opt.correct) {
+          solved = true;
+          optionButtons.forEach((b) => {
+            b.disabled = true;
+          });
+          btn.classList.add("is-correct");
+          if (feedbackEl) {
+            feedbackEl.classList.remove("hidden");
+            feedbackEl.classList.add("ok");
+            feedbackEl.textContent = `✓ ${match.title}: ${match.conclusion}`;
+          }
+          confirmBoardLink(match);
+
+          const isReduced =
+            document.documentElement.classList.contains("reduced-motion") ||
+            (typeof window.matchMedia === "function" &&
+              window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+          setTimeout(() => {
+            modal.classList.add("hidden");
+          }, isReduced ? 180 : 620);
+        } else {
+          SLID.SFX.forensicMiss();
+          btn.classList.add("is-wrong");
+          btn.disabled = true;
+          if (feedbackEl) {
+            feedbackEl.classList.remove("hidden", "ok");
+            feedbackEl.textContent =
+              opt.wrongNote || "Цей висновок не узгоджується з фактами — звір деталі ще раз.";
+          }
+        }
+      });
+    });
+
+    modal.classList.remove("hidden");
+  }
+
   function handleBoardCardClick(nodeId) {
     const state = ctx.state;
     const data = ctx.data;
@@ -743,11 +857,14 @@
     ui.selectedBoardNode = null;
     if (match) {
       if (!state.boardLinksFound.includes(match.id)) {
-        state.boardLinksFound.push(match.id);
-        SLID.saveState();
-        SLID.updateCounters();
-        SLID.SFX.threadConnect();
-        SLID.showToast("ЗВ’ЯЗОК ПІДТВЕРДЖЕНО!", `🧵 ${match.title}`);
+        renderDetectiveBoard();
+        if (match.deduction && Array.isArray(match.deduction.options) && match.deduction.options.length) {
+          SLID.SFX.pinKey();
+          openBoardDeductionModal(match);
+        } else {
+          confirmBoardLink(match);
+        }
+        return;
       } else {
         SLID.showToast("ДОШКА ЗВ’ЯЗКІВ", "Ця червона нитка вже натягнута!");
       }
@@ -891,6 +1008,8 @@
     renderEvidenceGrid,
     renderEvidenceSection,
     renderDetectiveBoard,
+    confirmBoardLink,
+    openBoardDeductionModal,
     handleBoardCardClick,
     drawBoardStrings,
     renderNotebook

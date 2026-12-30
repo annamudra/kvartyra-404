@@ -1,5 +1,5 @@
 /* ============================================================================
-   «КВАРТИРА № 404» v4.1.4 — Нео-нуар стиль, Карта Києва, iOS Dark Mode, Lightbox
+   «КВАРТИРА № 404» v4.2.0 — Нео-нуар стиль, Карта Києва, iOS Dark Mode, Lightbox
    ============================================================================ */
 
 :root {
@@ -8260,6 +8260,111 @@ html.high-contrast .note-full-text {
 
 html.high-contrast .note-meta {
   color: #c9d1df;
+}
+
+/* ---------- МОДАЛКА ДЕДУКЦІЇ НА ДОШЦІ ЗВ’ЯЗКІВ ---------- */
+.deduction-modal-box {
+  max-width: 560px;
+}
+
+.deduction-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.deduction-pair {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.deduction-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.deduction-thread-sep {
+  color: #e04848;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.deduction-question {
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text);
+  margin: 0;
+}
+
+.deduction-options {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.deduction-opt-btn {
+  width: 100%;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  background: rgba(255, 255, 255, 0.035);
+  color: var(--text);
+  font-size: 0.88rem;
+  line-height: 1.45;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
+}
+
+.deduction-opt-btn:hover:not(:disabled) {
+  border-color: rgba(232, 185, 102, 0.55);
+  background: rgba(232, 185, 102, 0.09);
+}
+
+.deduction-opt-btn.is-wrong {
+  border-color: rgba(224, 72, 72, 0.55);
+  background: rgba(224, 72, 72, 0.1);
+  color: var(--text-muted);
+  cursor: default;
+  opacity: 0.72;
+}
+
+.deduction-opt-btn.is-correct {
+  border-color: rgba(74, 222, 128, 0.72);
+  background: rgba(74, 222, 128, 0.14);
+  color: #ecfdf5;
+}
+
+.deduction-feedback {
+  padding: 10px 12px;
+  border-radius: 9px;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  border: 1px solid rgba(224, 72, 72, 0.35);
+  background: rgba(224, 72, 72, 0.09);
+  color: #ffd4d4;
+}
+
+.deduction-feedback.ok {
+  border-color: rgba(74, 222, 128, 0.45);
+  background: rgba(74, 222, 128, 0.12);
+  color: #d1fae5;
+}
+
+html.high-contrast .deduction-opt-btn {
+  border-color: rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.06);
 }
 
 /* ---------- СПОКІЙНИЙ РЕЖИМ (REDUCED MOTION) ---------- */

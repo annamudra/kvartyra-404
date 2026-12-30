@@ -26,7 +26,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="style.css?v=4.1.4" />
+  <link rel="stylesheet" href="style.css?v=4.2.0" />
 </head>
 <body>
   <div class="bg-atmosphere" aria-hidden="true"></div>
@@ -745,6 +745,20 @@
     </div>
   </div>
 
+  <!-- МОДАЛКА ДЕДУКЦІЇ НА ДОШЦІ ЗВ’ЯЗКІВ -->
+  <div id="board-deduction-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="deduction-modal-title">
+    <div class="modal-box modal-sm deduction-modal-box">
+      <div class="modal-head">
+        <div>
+          <span class="eyebrow">ДЕДУКЦІЯ · ЧЕРВОНА НИТКА</span>
+          <h3 id="deduction-modal-title">Сформулюй висновок</h3>
+        </div>
+        <button id="close-deduction-modal" class="close-btn" type="button" aria-label="Закрити">✕</button>
+      </div>
+      <div id="board-deduction-body" class="deduction-body"></div>
+    </div>
+  </div>
+
   <!-- МОДАЛКА ПІДТВЕРДЖЕННЯ СКИДАННЯ СПРАВИ -->
   <div id="confirm-reset-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-reset-title">
     <div class="modal-box modal-sm">
@@ -769,21 +783,21 @@
   <!-- СПОВІЩЕННЯ ПРО НОВИЙ ДОКАЗ (TOAST) -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <script src="engine/core.js?v=4.1.4"></script>
-  <script src="cases/catalog.js?v=4.1.4"></script>
-  <script src="cases/case-01/data.js?v=4.1.4"></script>
-  <script src="cases/case-01/artifacts.js?v=4.1.4"></script>
-  <script src="cases/case-01/rules.js?v=4.1.4"></script>
-  <script src="engine/state.js?v=4.1.4"></script>
-  <script src="engine/story-events.js?v=4.1.4"></script>
-  <script src="engine/navigation.js?v=4.1.4"></script>
-  <script src="engine/scene.js?v=4.1.4"></script>
-  <script src="engine/map.js?v=4.1.4"></script>
-  <script src="engine/phone.js?v=4.1.4"></script>
-  <script src="engine/surveillance.js?v=4.1.4"></script>
-  <script src="engine/interrogations.js?v=4.1.4"></script>
-  <script src="engine/notebook.js?v=4.1.4"></script>
-  <script src="engine/verdict.js?v=4.1.4"></script>
-  <script src="engine/init.js?v=4.1.4"></script>
+  <script src="engine/core.js?v=4.2.0"></script>
+  <script src="cases/catalog.js?v=4.2.0"></script>
+  <script src="cases/case-01/data.js?v=4.2.0"></script>
+  <script src="cases/case-01/artifacts.js?v=4.2.0"></script>
+  <script src="cases/case-01/rules.js?v=4.2.0"></script>
+  <script src="engine/state.js?v=4.2.0"></script>
+  <script src="engine/story-events.js?v=4.2.0"></script>
+  <script src="engine/navigation.js?v=4.2.0"></script>
+  <script src="engine/scene.js?v=4.2.0"></script>
+  <script src="engine/map.js?v=4.2.0"></script>
+  <script src="engine/phone.js?v=4.2.0"></script>
+  <script src="engine/surveillance.js?v=4.2.0"></script>
+  <script src="engine/interrogations.js?v=4.2.0"></script>
+  <script src="engine/notebook.js?v=4.2.0"></script>
+  <script src="engine/verdict.js?v=4.2.0"></script>
+  <script src="engine/init.js?v=4.2.0"></script>
 </body>
 </html>
