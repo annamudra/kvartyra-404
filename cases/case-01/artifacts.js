@@ -63,13 +63,6 @@
             <div class="ev-prev-lab-bar"><span>Келих № 2 · вино + осад</span><strong>ЗОПІКЛОН</strong></div>
           </div>`;
 
-      case "ev_pharmacy_receipt":
-        return `
-          <div class="ev-preview ev-prev-meds">
-            <div class="ev-prev-meds-head"><span>💍 ДИВАН · ВІТАЛЬНЯ</span><span class="meds-ok">ЗНАХІДКА</span></div>
-            <div class="ev-prev-meds-items"><span>Срібне кільце</span><span>Зігнута застібка</span><span>За подушкою</span></div>
-          </div>`;
-
       case "ev_torn_note":
         return `
           <div class="ev-preview ev-prev-threat">

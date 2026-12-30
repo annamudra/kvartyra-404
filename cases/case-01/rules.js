@@ -19,17 +19,24 @@
     if (merged.detectiveLocation === "surveillance") {
       merged.detectiveLocation = "apt_404";
     }
-    // Прибираємо видалений експонат ev_blister_trash зі старих сейвів
+    // Прибираємо видалені експонати (ev_blister_trash, ev_pharmacy_receipt) зі старих сейвів
+    const removedEvidence = ["ev_blister_trash", "ev_pharmacy_receipt"];
     if (Array.isArray(merged.collectedEvidence)) {
-      merged.collectedEvidence = merged.collectedEvidence.filter((id) => id !== "ev_blister_trash");
+      merged.collectedEvidence = merged.collectedEvidence.filter((id) => !removedEvidence.includes(id));
     }
     if (Array.isArray(merged.unseenEvidence)) {
-      merged.unseenEvidence = merged.unseenEvidence.filter((id) => id !== "ev_blister_trash");
+      merged.unseenEvidence = merged.unseenEvidence.filter((id) => !removedEvidence.includes(id));
+    }
+    if (Array.isArray(merged.inspectedZones)) {
+      merged.inspectedZones = merged.inspectedZones.filter((id) => id !== "sofa_cushion");
+    }
+    if (Array.isArray(merged.boardLinksFound)) {
+      merged.boardLinksFound = merged.boardLinksFound.filter((id) => id !== "link_zopiclone");
     }
     if (merged.presentedTo && typeof merged.presentedTo === "object") {
       for (const key of Object.keys(merged.presentedTo)) {
         if (Array.isArray(merged.presentedTo[key])) {
-          merged.presentedTo[key] = merged.presentedTo[key].filter((id) => id !== "ev_blister_trash");
+          merged.presentedTo[key] = merged.presentedTo[key].filter((id) => !removedEvidence.includes(id));
         }
       }
     }
@@ -139,7 +146,6 @@
       ev_dossier_skhidnyi: "У квартирі Соломії лежала папка по ЖК «Східний» і загибелі інженера Гнатюка. Як ви це прокоментуєте?",
       ev_usb_adapter: "Системний журнал ноутбука Соломії показав, що 14 листопада о 22:09:04 з нього видалили папку S_BACKUP і від’єднали зовнішній носій. Вам це про щось говорить?",
       ev_wine_glasses: "У недопитому келиху вина у вітальні Соломії виявили снодійне — зопіклон. Що ви про це думаєте?",
-      ev_pharmacy_receipt: "За диванною подушкою у вітальні знайшли срібну сережку Соломії із зігнутою застібкою. Що ви про це скажете?",
       ev_torn_note: "Під вхідним килимком квартири № 404 застрягла ось ця записка з погрозою на бланку «Атлант-Буду». Що скажете?",
       ev_orthosis_shoes: "Соломія 13 листопада купила жорсткий ортез на праву ногу, але він залишився в передпокої. Як вона могла кудись поїхати без нього?",
       ev_passport_home: "Закордонний паспорт Соломії залишився вдома у спальні. Як вона могла виїхати до Варшави без паспорта?",
@@ -194,7 +200,6 @@
       ev_dossier_skhidnyi: "У квартирі Соломії лежала папка по ЖК «Східний» і смерті інженера Гнатюка. Що ти про це знаєш?",
       ev_usb_adapter: "Системний журнал ноутбука Соломії зафіксував, що 14 листопада о 22:09:04 з нього видалили папку S_BACKUP і від’єднали зовнішній носій. Що ти про це скажеш?",
       ev_wine_glasses: "У недопитому келиху вина у вітальні Соломії виявили зопіклон — сильне снодійне. Як ти це поясниш?",
-      ev_pharmacy_receipt: "За подушкою дивана у вітальні знайшли срібну сережку Соломії із зігнутою застібкою. Що скажеш?",
       ev_torn_note: "Під вхідним килимком у 404-й застрягла ось ця записка з погрозою на бланку «Атлант-Буду». Бачиш?",
       ev_orthosis_shoes: "Соломія 13 листопада купила жорсткий ортез на праву ногу, але він лишився в передпокої. Як вона могла кудись поїхати без нього?",
       ev_passport_home: "Закордонний паспорт Соломії залишився вдома у спальні. Як вона могла виїхати до Варшави без паспорта?",
