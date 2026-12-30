@@ -421,7 +421,21 @@
     const msgList = chat.messages.filter((m) => m.from !== "system");
     const sysList = chat.messages.filter((m) => m.from === "system");
 
-    let lastDateKey = "";
+    const parseTimeMinutes = (timeStr) => {
+      const m = String(timeStr || "").match(/(\d{1,2}):(\d{2})/);
+      return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null;
+    };
+
+    const needsTimeSep = (curr, prev) => {
+      if (!prev) return true;
+      const currDate = curr.time.split("·")[0].trim();
+      const prevDate = prev.time.split("·")[0].trim();
+      if (currDate !== prevDate) return true;
+      const currMin = parseTimeMinutes(curr.time.split("·")[1]);
+      const prevMin = parseTimeMinutes(prev.time.split("·")[1]);
+      return currMin !== null && prevMin !== null && currMin - prevMin >= 60;
+    };
+
     let threadHtml = "";
 
     msgList.forEach((m, idx) => {
@@ -430,16 +444,18 @@
       const prev = msgList[idx - 1];
       const next = msgList[idx + 1];
 
-      if (datePart !== lastDateKey) {
+      const showSep = needsTimeSep(m, prev);
+      const nextHasSep = next ? needsTimeSep(next, m) : true;
+
+      if (showSep) {
         threadHtml += `<div class="imsg-date-sep">${escapeHtml(datePart)}${timePart ? " о " + escapeHtml(timePart) : ""}</div>`;
-        lastDateKey = datePart;
       }
 
-      const prevSameDate = prev && prev.time.split("·")[0].trim() === datePart;
-      const nextSameDate = next && next.time.split("·")[0].trim() === datePart;
-      const startsGroup = !prev || prev.from !== m.from || !prevSameDate;
-      const endsGroup = !next || next.from !== m.from || !nextSameDate;
-      const gapCls = startsGroup && idx > 0 && prevSameDate ? " gap-top" : "";
+      const prevSameBlock = Boolean(prev) && !showSep;
+      const nextSameBlock = Boolean(next) && !nextHasSep;
+      const startsGroup = !prevSameBlock || prev.from !== m.from;
+      const endsGroup = !nextSameBlock || next.from !== m.from;
+      const gapCls = startsGroup && idx > 0 && prevSameBlock ? " gap-top" : "";
       const tailCls = endsGroup ? " has-tail" : "";
 
       if (m.voice) {
