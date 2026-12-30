@@ -1,5 +1,5 @@
 /* ============================================================================
-   «КВАРТИРА № 404» v4.0.2 — Нео-нуар стиль, Карта Києва, iOS Dark Mode, Lightbox
+   «КВАРТИРА № 404» v4.0.3 — Нео-нуар стиль, Карта Києва, iOS Dark Mode, Lightbox
    ============================================================================ */
 
 :root {
@@ -3938,7 +3938,7 @@ button {
 }
 
 .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.surveillance-bottom-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 18px; }
+.surveillance-bottom-grid { display: grid; grid-template-columns: 1fr; gap: 18px; }
 
 .card-box {
   background: var(--bg-card);
