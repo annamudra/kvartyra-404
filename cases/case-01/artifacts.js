@@ -49,10 +49,10 @@
       case "ev_usb_adapter":
         return `
           <div class="ev-preview ev-prev-term">
-            <div class="ev-prev-term-line">[22:09:04] RM -RF /S_BACKUP/* (FORCE)</div>
+            <div class="ev-prev-term-line">[22:09:04] rm -rf /S_BACKUP/*</div>
             <div class="ev-prev-term-row">
               <span class="ev-prev-metal">💻 MacBook · 14.11</span>
-              <span class="ev-prev-term-warn">UNSAFE_EJECT</span>
+              <span class="ev-prev-term-warn">unsafe eject</span>
             </div>
           </div>`;
 
