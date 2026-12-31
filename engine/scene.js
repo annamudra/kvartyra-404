@@ -382,6 +382,9 @@
     } else if (action.type === "lightbox") {
       SLID.SFX.pinKey();
       SLID.openEvidenceLightbox(action.evidenceId);
+    } else if (action.type === "document_lightbox") {
+      SLID.SFX.pinKey();
+      if (SLID.openDocumentLightbox) SLID.openDocumentLightbox(action);
     } else if (action.type === "collect_lightbox") {
       SLID.collectEvidence(action.evidenceId);
       SLID.SFX.pinKey();

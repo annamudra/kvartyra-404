@@ -12,8 +12,6 @@
     ev_olena_alibi: `<img loading="lazy" decoding="async" src="assets/portrait-olena.jpg" alt="" class="present-thumb-img" />`,
     ev_dvr_log: `<img loading="lazy" decoding="async" src="assets/portrait-roman.jpg" alt="" class="present-thumb-img" />`,
     ev_traffic_cam: `<img loading="lazy" decoding="async" src="assets/portrait-roman.jpg" alt="" class="present-thumb-img" />`,
-    ev_cctv_marko_in: `<img loading="lazy" decoding="async" src="assets/cctv-2140.jpg" alt="" class="present-thumb-img" />`,
-    ev_cctv_roman_in: `<img loading="lazy" decoding="async" src="assets/cctv-2248.jpg" alt="" class="present-thumb-img" />`,
     ev_cctv_impostor: `<img loading="lazy" decoding="async" src="assets/cctv-0042.jpg" alt="" class="present-thumb-img" />`,
     ev_cctv_fake: `<img loading="lazy" decoding="async" src="assets/cctv-2214.jpg" alt="" class="present-thumb-img" />`,
     ev_gallery_clues: `<img loading="lazy" decoding="async" src="assets/photo-restaurant.jpg" alt="" class="present-thumb-img" />`
@@ -21,14 +19,6 @@
 
   function renderPreview(ev) {
     switch (ev.id) {
-      case "ev_box_note":
-        return `
-          <div class="ev-preview ev-prev-kraft">
-            <div class="ev-prev-stamp">ДОРУЧЕННЯ · 18.11 · ЛЬВІВ</div>
-            <div class="ev-prev-quote">«Соломія ніколи б не поїхала без дзвінка. Перевірте ніч 14 листопада…»</div>
-            <div class="ev-prev-chips"><span>🔑 Ключі 404</span><span>📄 Дозвіл ОСББ</span><span>📱 iPhone SE</span></div>
-          </div>`;
-
       case "ev_police_report":
         return `
           <div class="ev-preview ev-prev-police">
@@ -92,23 +82,6 @@
             <div class="ev-prev-side-tag">🛏️ Лежить<br/>у спальні</div>
           </div>`;
 
-      case "ev_fridge_plans":
-        return `
-          <div class="ev-preview ev-prev-fridge">
-            <div class="ev-prev-sticky-row">
-              <span class="ev-sticky"><strong>14.11 · 21:40</strong><br/>розмова з М.</span>
-              <span class="ev-sticky alt"><strong>15.11 · 10:00</strong><br/>текст Лєні</span>
-            </div>
-            <div class="ev-prev-fridge-foot">🛒 Свіжі продукти · чек 14.11 о 17:45</div>
-          </div>`;
-
-      case "ev_bathroom_meds":
-        return `
-          <div class="ev-preview ev-prev-meds">
-            <div class="ev-prev-meds-head"><span>✚ ДОМАШНЯ АПТЕЧКА</span><span class="meds-ok">ОГЛЯД ШАФКИ</span></div>
-            <div class="ev-prev-meds-items"><span>Ібупрофен</span><span>Бинт 13.11</span><span>Гель</span><span>Вітамін D</span></div>
-          </div>`;
-
       case "ev_balcony_recorder":
         return `
           <div class="ev-preview ev-prev-news">
@@ -150,14 +123,6 @@
             </div>
           </div>`;
 
-      case "ev_smart_speaker":
-        return `
-          <div class="ev-preview ev-prev-iot">
-            <div class="ev-prev-iot-row"><span>📶 Marko-iPhone</span><strong>21:41 → 22:12</strong></div>
-            <div class="ev-prev-iot-row accent"><span>🔊 Marshall «Нічний джаз»</span><strong>22:16 · 75% Loop</strong></div>
-            <div class="ev-prev-iot-row"><span>📱 Solomiya-Main</span><span>вихід 00:39</span></div>
-          </div>`;
-
       case "ev_gallery_clues":
         return `
           <div class="ev-preview ev-prev-photo">
@@ -181,30 +146,6 @@
             <div class="ev-prev-vault-top"><span>⚠️ АРХІВ ДАТЧИКА S-4827</span><span>PIN 4827</span></div>
             <div class="ev-prev-vault-title">m.dorosh_sys · 14.8mm → 0.4mm</div>
             <div class="ev-prev-vault-sub">CAMERA_FLOOR_9 WIPED · Переказ $80,000</div>
-          </div>`;
-
-      case "ev_cctv_marko_in":
-        return `
-          <div class="ev-preview ev-prev-cctv">
-            <img loading="lazy" decoding="async" src="assets/cctv-2140.jpg" alt="Камера 21:40" class="ev-prev-bg-img" />
-            <div class="ev-prev-cctv-scan"></div>
-            <div class="ev-prev-cctv-hud">
-              <span class="cctv-rec">● REC 21:40:12</span>
-              <span class="cctv-tag">ВХІД · 21:40</span>
-            </div>
-            <div class="ev-prev-cctv-foot">CAM_ENTRANCE_01 · Чоловік у чорній куртці</div>
-          </div>`;
-
-      case "ev_cctv_roman_in":
-        return `
-          <div class="ev-preview ev-prev-cctv">
-            <img loading="lazy" decoding="async" src="assets/cctv-2248.jpg" alt="Камера 22:48" class="ev-prev-bg-img" />
-            <div class="ev-prev-cctv-scan"></div>
-            <div class="ev-prev-cctv-hud">
-              <span class="cctv-rec">● REC 22:48:31</span>
-              <span class="cctv-tag">ВХІД · 22:48</span>
-            </div>
-            <div class="ev-prev-cctv-foot">CAM_ENTRANCE_01 · Чоловік у темному пальті</div>
           </div>`;
 
       case "ev_cctv_impostor":
@@ -278,7 +219,7 @@
   }
 
   function renderCustomLightbox(ev) {
-    if (ev.id === "ev_box_note") {
+    if (ev.id === "office_parcel") {
       return {
         artifactBody: `
           <div class="doc-artifact ev-sheet-parcel">

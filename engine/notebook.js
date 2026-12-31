@@ -364,6 +364,35 @@
     }
   }
 
+  function openDocumentLightbox(doc) {
+    if (!doc || !doc.docId) return;
+    const escapeHtml = SLID.escapeHtml;
+    const custom =
+      ctx.artifacts && typeof ctx.artifacts.renderCustomLightbox === "function"
+        ? ctx.artifacts.renderCustomLightbox({ id: doc.docId }, ctx)
+        : null;
+    if (!custom || !custom.artifactBody) return;
+
+    const html = `
+      <div class="ev-lightbox-sheet" data-cat="case">
+        <div class="ev-lb-meta">
+          <div class="ev-lb-meta-left">
+            <span class="ev-code">${escapeHtml(doc.badge || "МАТЕРІАЛ СПРАВИ")}</span>
+            ${
+              doc.categoryLabel
+                ? `<span class="ev-cat-pill" data-cat="case">📄 ${escapeHtml(doc.categoryLabel)}</span>`
+                : ""
+            }
+          </div>
+        </div>
+        ${doc.title ? `<h3 class="ev-lb-title">${escapeHtml(doc.title)}</h3>` : ""}
+        <div class="ev-lb-artifact">${custom.artifactBody}</div>
+      </div>
+    `;
+
+    SLID.openLightboxHtml(html, doc.caption || doc.title || "МАТЕРІАЛ СПРАВИ");
+  }
+
   function updateEvidenceToolbarDynamic() {
     const state = ctx.state;
     if (!state) return;
@@ -519,16 +548,23 @@
       });
 
     if (!filtered.length) {
+      const noEvidenceYet = state.collectedEvidence.length === 0;
       gridEl.innerHTML = `
         <div class="ev-empty-state">
           <div class="ev-empty-ico">🗂️</div>
-          <h4>За цим фільтром доказів поки немає</h4>
+          <h4>${noEvidenceYet ? "Картотека поки порожня" : "За цим фільтром доказів поки немає"}</h4>
           <p>${
-            q
+            noEvidenceYet
+              ? "Оглянь документи на столі в офісі, квартиру № 404, резервний iPhone або камери — знайдені докази з’являться тут автоматично."
+              : q
               ? `Нічого не знайдено за запитом «${escapeHtml(ui.evidenceSearchQuery.trim())}».`
               : "У цьому розділі ти ще не зафіксувала жодного доказу — досліди відповідні локації справи."
           }</p>
-          <button id="ev-reset-filter-btn" class="btn btn-secondary btn-sm" type="button">Показати всі знайдені (${state.collectedEvidence.length})</button>
+          ${
+            noEvidenceYet
+              ? ""
+              : `<button id="ev-reset-filter-btn" class="btn btn-secondary btn-sm" type="button">Показати всі знайдені (${state.collectedEvidence.length})</button>`
+          }
         </div>
       `;
       const resetBtn = document.getElementById("ev-reset-filter-btn");
@@ -1361,6 +1397,7 @@
     getEvidencePreviewHtml,
     buildEvidenceLightboxContent,
     openEvidenceLightbox,
+    openDocumentLightbox,
     updateEvidenceToolbarDynamic,
     ensureEvidenceToolbar,
     renderEvidenceFilters,

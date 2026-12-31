@@ -56,6 +56,7 @@
         phoneView: "home",
         phoneSubId: null,
         callFilter: "all",
+        callsViewed: false,
         unlockedNotes: [],
         openTranscripts: {},
         photoExifOpen: false,
@@ -191,6 +192,7 @@
       }
 
       if (typeof merged.mapAutoEnter !== "boolean") merged.mapAutoEnter = true;
+      if (typeof merged.callsViewed !== "boolean") merged.callsViewed = false;
       if (merged.solvedTrueEnding && !merged.unlockedEndings.includes("true_ending")) {
         merged.unlockedEndings.push("true_ending");
       }

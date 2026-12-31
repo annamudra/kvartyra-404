@@ -31,6 +31,9 @@
 
     const screen = document.getElementById("phone-screen");
     if (!screen) return;
+    if (state.phoneView === "smarthome" && !phone.smartHome) {
+      state.phoneView = "home";
+    }
     const device = document.querySelector(".phone-device");
     const showWallpaper = !state.phonePasscodeUnlocked || state.phoneView === "home";
     if (device) device.classList.toggle("is-home", showWallpaper);
@@ -54,7 +57,9 @@
       const vaultLeft = vaultEvIds.filter((e) => !SLID.hasEvidence(e)).length;
       const galleryDone = Boolean(phone.galleryEvidenceId && SLID.hasEvidence(phone.galleryEvidenceId));
       const smartDone = Boolean(phone.smartHome && phone.smartHome.evidenceId && SLID.hasEvidence(phone.smartHome.evidenceId));
-      const missedCount = (phone.calls || []).filter((c) => c.type === "missed").length;
+      const missedCount = state.callsViewed
+        ? 0
+        : (phone.calls || []).filter((c) => c.type === "missed").length;
       const galleryCount = (phone.gallery || []).length;
       const ww = phone.weatherWidget || {};
 
@@ -94,15 +99,19 @@
                 <span class="ios-app-label">Нотатки</span>
               </button>
 
-              <button class="ios-app-btn" data-app="smarthome" type="button">
+              ${
+                phone.smartHome
+                  ? `<button class="ios-app-btn" data-app="smarthome" type="button">
                 <span class="ios-squircle app-home">${IOS_ICONS.home}</span>
                 <span class="ios-badge${smartDone ? " done" : ""}">${smartDone ? "✓" : "!"}</span>
                 <span class="ios-app-label">Дім</span>
-              </button>
+              </button>`
+                  : ""
+              }
 
               <button class="ios-app-btn" data-app="calls" type="button">
                 <span class="ios-squircle app-phone">${IOS_ICONS.phone}</span>
-                <span class="ios-badge">${missedCount}</span>
+                ${missedCount > 0 ? `<span class="ios-badge">${missedCount}</span>` : ""}
                 <span class="ios-app-label">Телефон</span>
               </button>
 
@@ -623,6 +632,10 @@
     const state = ctx.state;
     const phone = ctx.data && ctx.data.phone;
     if (!state || !phone) return;
+    if (!state.callsViewed) {
+      state.callsViewed = true;
+      SLID.saveState();
+    }
     const escapeHtml = SLID.escapeHtml;
     const calls = phone.calls || [];
 
@@ -1296,11 +1309,15 @@
         status: galDone ? "✓" : "0 / 1",
         ok: galDone
       },
-      {
-        label: "Дім (журнал пристроїв)",
-        status: smartDone ? "✓" : "0 / 1",
-        ok: smartDone
-      },
+      ...(phone.smartHome
+        ? [
+            {
+              label: "Дім (журнал пристроїв)",
+              status: smartDone ? "✓" : "0 / 1",
+              ok: smartDone
+            }
+          ]
+        : []),
       {
         label: "Захищені нотатки",
         status: `${notesDone} / ${noteEvIds.length}`,
