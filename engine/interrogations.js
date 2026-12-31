@@ -319,7 +319,6 @@
       for (const [bId, altText] of Object.entries(q.answerAfterBreak)) {
         if (state.brokenConfrontations[bId]) {
           answerText = altText;
-          break;
         }
       }
     }
@@ -527,7 +526,6 @@
         for (const [bId, map] of Object.entries(match.afterBreak)) {
           if (state.brokenConfrontations[bId] && map[evidenceId]) {
             reactionText = map[evidenceId];
-            break;
           }
         }
       }
@@ -535,7 +533,6 @@
         for (const [bId, map] of Object.entries(match.afterBreakBeforeQuestion)) {
           if (state.brokenConfrontations[bId] && map[evidenceId]) {
             reactionText = map[evidenceId];
-            break;
           }
         }
       }
@@ -560,7 +557,6 @@
         for (const [bId, map] of Object.entries(suspect.reactionsAfterBreak)) {
           if (state.brokenConfrontations[bId] && map[evidenceId]) {
             replyText = map[evidenceId];
-            break;
           }
         }
       }

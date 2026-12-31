@@ -646,29 +646,45 @@
       const state = ctx.state;
       if (!state) return;
       if (e.key === "Escape") {
-        const storyModal = document.getElementById("story-event-modal");
-        const storyWasOpen = storyModal && !storyModal.classList.contains("hidden");
-        [
+        const modalPriority = [
+          "lightbox-modal",
+          "story-event-modal",
+          "board-deduction-modal",
           "present-modal",
           "hint-modal",
-          "lightbox-modal",
-          "reconstruction-modal",
-          "story-event-modal",
-          "confirm-reset-modal",
           "reading-modal",
-          "board-deduction-modal"
-        ].forEach((id) => {
+          "confirm-reset-modal",
+          "reconstruction-modal",
+          "ending-modal"
+        ];
+        for (const id of modalPriority) {
           const el = document.getElementById(id);
-          if (el) el.classList.add("hidden");
-        });
-        if (storyWasOpen) {
-          SLID.refreshActiveView();
-          if (state.pendingStoryEvents && state.pendingStoryEvents.length > 0) {
-            setTimeout(() => SLID.flushPendingStoryEvents(), 160);
+          if (el && !el.classList.contains("hidden")) {
+            el.classList.add("hidden");
+            if (id === "story-event-modal") {
+              SLID.refreshActiveView();
+              if (state.pendingStoryEvents && state.pendingStoryEvents.length > 0) {
+                setTimeout(() => SLID.flushPendingStoryEvents(), 160);
+              }
+            }
+            return;
           }
         }
-        if (state.started) {
-          document.getElementById("catalog-overlay").classList.add("hidden");
+
+        const catalogEl = document.getElementById("catalog-overlay");
+        if (catalogEl && !catalogEl.classList.contains("hidden") && state.started) {
+          catalogEl.classList.add("hidden");
+          return;
+        }
+
+        if (
+          state.activeTab === "notebook" &&
+          state.activeSubtab === "board" &&
+          (ui.selectedBoardNode || ui.highlightedBoardLinkId)
+        ) {
+          ui.selectedBoardNode = null;
+          ui.highlightedBoardLinkId = null;
+          SLID.renderDetectiveBoard();
         }
         return;
       }

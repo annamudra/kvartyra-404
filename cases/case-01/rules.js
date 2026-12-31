@@ -250,13 +250,19 @@
       };
     }
     const allZones = SLID.getAllApartmentHotspots();
-    if (state.inspectedZones.length < allZones.length) {
+    const keyZones = allZones.filter((z) => Boolean(z.evidenceId || z.passcodeHint));
+    const inspectedKeyCount = keyZones.filter((z) => state.inspectedZones.includes(z.id)).length;
+    if (inspectedKeyCount < keyZones.length) {
       const unfinished = SLID.getApartmentRooms()
-        .filter((r) => r.hotspots.some((z) => !state.inspectedZones.includes(z.id)))
+        .filter((r) =>
+          r.hotspots.some(
+            (z) => Boolean(z.evidenceId || z.passcodeHint) && !state.inspectedZones.includes(z.id)
+          )
+        )
         .map((r) => `${r.icon} ${r.name}`);
       return {
         title: "Оглянь усі кімнати квартири № 404",
-        text: `Оглянуто ${state.inspectedZones.length} із ${allZones.length} точок у квартирі. Неперевірені місця ще є в кімнатах: ${unfinished.join(", ")}. Якщо знадобиться допомога, скористайся кнопкою «🔦 Ліхтарик» у потрібній кімнаті.`
+        text: `Оглянуто ${inspectedKeyCount} із ${keyZones.length} ключових точок у квартирі. Неперевірені місця ще є в кімнатах: ${unfinished.join(", ")}. Якщо знадобиться допомога, скористайся кнопкою «🔦 Ліхтарик» у потрібній кімнаті.`
       };
     }
     if (!state.phonePasscodeUnlocked) {

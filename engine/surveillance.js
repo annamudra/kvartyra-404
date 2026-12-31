@@ -59,24 +59,6 @@
       parkBtn.classList.toggle("logged", parkLogged);
       parkBtn.textContent = parkLogged ? "✓ У Блокноті" : "📌 Зафіксувати в докази";
     }
-
-    const extraEl = document.getElementById("extra-case-files");
-    if (extraEl) {
-      extraEl.innerHTML = (surv.extraFiles || [])
-        .map((item) => {
-          const hasFile = Boolean(item.evidenceId && SLID.hasEvidence(item.evidenceId));
-          const ev = item.evidenceId && data.evidence[item.evidenceId];
-          const title = hasFile ? item.unlockedTitle : item.lockedTitle;
-          const desc = hasFile && ev ? ev.detail : item.lockedText;
-          return `
-            <div class="extra-file-card ${hasFile ? "unlocked" : ""}">
-              <strong>${escapeHtml(title)}</strong>
-              <p>${escapeHtml(desc)}</p>
-            </div>
-          `;
-        })
-        .join("");
-    }
   }
 
   function renderCctvSingle() {

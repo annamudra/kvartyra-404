@@ -34,8 +34,9 @@
     const styleInfo = SLID.getInvestigationStyle(activeTwists);
     const canSeeRecon = state.solvedTrueEnding || (state.unlockedEndings || []).includes("true_ending");
 
+    const warnThreshold = (data.verdict && Number.isFinite(data.verdict.warnThreshold)) ? data.verdict.warnThreshold : Math.ceil(totalEv * 0.65);
     const warn =
-      count < 12
+      count < warnThreshold
         ? `<div class="verdict-warn">⚠️ У тебе поки зібрано <strong>${count} із ${totalEv}</strong> доказів. Ти можеш висунути звинувачення вже зараз, але ризикуєш пропустити вирішальний поворот!</div>`
         : `<div class="verdict-warn" style="background:var(--green-soft); border-color:rgba(62,207,142,0.4); color:#b8f5d8;">✓ Зібрано <strong>${count} із ${totalEv}</strong> доказів · Червоних ниток: <strong>${state.boardLinksFound.length} / ${totalLinks}</strong>. Ти готова скласти повну картину ${escapeHtml(nightLabel)}!</div>`;
 
