@@ -133,6 +133,8 @@
     if (!state) return;
     state.activeSubtab = subId;
     ui.selectedBoardNode = null;
+    ui.highlightedBoardLinkId = null;
+    ui.hoveredBoardNodeId = null;
     SLID.saveState();
     document.querySelectorAll(".subtab-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.subtab === subId);

@@ -1,11 +1,11 @@
 // ============================================================================
-// ПЛАТФОРМА «СЛІД» v4.2.17 — Ядро рушія (неймспейс, UI-контекст, аудіо, утиліти)
+// ПЛАТФОРМА «СЛІД» v4.3.0 — Ядро рушія (неймспейс, UI-контекст, аудіо, утиліти)
 // ============================================================================
 
 (function (SLID) {
   "use strict";
 
-  SLID.VERSION = "4.2.17";
+  SLID.VERSION = "4.3.0";
   SLID.cases = SLID.cases || {};
   SLID.catalog = SLID.catalog || [];
   SLID.views = SLID.views || {};
@@ -25,6 +25,9 @@
       lockStep: "notifications", // "notifications" | "passcode"
       pendingLockApp: null,
       selectedBoardNode: null,
+      boardDimCompleted: false,
+      highlightedBoardLinkId: null,
+      hoveredBoardNodeId: null,
       evidenceSearchQuery: "",
       evidenceExpandAll: false,
       expandedEvidenceIds: new Set(),
@@ -55,6 +58,9 @@
     SLID.ui.lockStep = fresh.lockStep;
     SLID.ui.pendingLockApp = fresh.pendingLockApp;
     SLID.ui.selectedBoardNode = fresh.selectedBoardNode;
+    SLID.ui.boardDimCompleted = fresh.boardDimCompleted;
+    SLID.ui.highlightedBoardLinkId = fresh.highlightedBoardLinkId;
+    SLID.ui.hoveredBoardNodeId = fresh.hoveredBoardNodeId;
     SLID.ui.evidenceSearchQuery = fresh.evidenceSearchQuery;
     SLID.ui.evidenceExpandAll = fresh.evidenceExpandAll;
     SLID.ui.expandedEvidenceIds.clear();

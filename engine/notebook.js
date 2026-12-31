@@ -296,6 +296,9 @@
       pills.push(`<span class="ev-status-pill pill-hit">💥 Викрито: ${escapeHtml(status.brokenBy.join(", "))}</span>`);
     }
 
+    const alreadyOnBoard = state.activeTab === "notebook" && state.activeSubtab === "board";
+    const showBoardBtn = status.isBoardNode && !alreadyOnBoard;
+
     const html = `
       <div class="ev-lightbox-sheet" data-cat="${ev.category}">
         <div class="ev-lb-meta">
@@ -320,10 +323,10 @@
         }
 
         ${
-          jumpBtn || status.isBoardNode
+          jumpBtn || showBoardBtn
             ? `<div class="ev-lb-actions">
                 ${jumpBtn ? `<button id="ev-lb-jump-btn" class="btn btn-secondary btn-sm" type="button">${escapeHtml(jumpBtn.label)}</button>` : ""}
-                ${status.isBoardNode ? `<button id="ev-lb-board-btn" class="btn btn-amber btn-sm" type="button">🧵 Перейти на Дошку зв’язків</button>` : ""}
+                ${showBoardBtn ? `<button id="ev-lb-board-btn" class="btn btn-amber btn-sm" type="button">🧵 Перейти на Дошку зв’язків</button>` : ""}
               </div>`
             : ""
         }
@@ -636,6 +639,101 @@
     renderEvidenceGrid();
   }
 
+  function getBoardNodeStats(nodeId) {
+    const state = ctx.state;
+    const data = ctx.data;
+    const allLinks = (data && data.board && data.board.links) || [];
+    const foundIds = (state && state.boardLinksFound) || [];
+    const nodeLinks = allLinks.filter((lk) => lk.pair.includes(nodeId));
+    const foundNodeLinks = nodeLinks.filter((lk) => foundIds.includes(lk.id));
+    const partners = foundNodeLinks
+      .map((lk) => {
+        const partnerId = lk.pair[0] === nodeId ? lk.pair[1] : lk.pair[0];
+        const partnerEv = data && data.evidence ? data.evidence[partnerId] : null;
+        return {
+          linkId: lk.id,
+          title: lk.title,
+          partnerId,
+          partnerEv,
+          partnerNum: SLID.getEvidenceNumber(partnerId)
+        };
+      })
+      .filter((p) => Boolean(p.partnerEv));
+
+    return {
+      totalCount: nodeLinks.length,
+      foundCount: foundNodeLinks.length,
+      isLinked: foundNodeLinks.length > 0,
+      isComplete: nodeLinks.length > 0 && foundNodeLinks.length >= nodeLinks.length,
+      partners
+    };
+  }
+
+  function getActiveBoardFocus() {
+    const state = ctx.state;
+    const data = ctx.data;
+    const foundIds = (state && state.boardLinksFound) || [];
+    const links = (data && data.board && data.board.links) || [];
+
+    if (ui.highlightedBoardLinkId && foundIds.includes(ui.highlightedBoardLinkId)) {
+      const target = links.find((lk) => lk.id === ui.highlightedBoardLinkId);
+      if (target) {
+        return {
+          active: true,
+          linkIds: new Set([target.id]),
+          nodeIds: new Set(target.pair)
+        };
+      }
+    }
+
+    const focusNodeId = ui.hoveredBoardNodeId || ui.selectedBoardNode;
+    if (focusNodeId) {
+      const related = links.filter(
+        (lk) => foundIds.includes(lk.id) && lk.pair.includes(focusNodeId)
+      );
+      if (related.length) {
+        const linkIds = new Set();
+        const nodeIds = new Set([focusNodeId]);
+        related.forEach((lk) => {
+          linkIds.add(lk.id);
+          lk.pair.forEach((id) => nodeIds.add(id));
+        });
+        return { active: true, linkIds, nodeIds };
+      }
+    }
+
+    return { active: false, linkIds: new Set(), nodeIds: new Set() };
+  }
+
+  function updateBoardFocusVisuals() {
+    const gridEl = document.getElementById("board-grid");
+    const dedEl = document.getElementById("board-deductions");
+    const focus = getActiveBoardFocus();
+
+    if (gridEl) {
+      gridEl.querySelectorAll(".board-card").forEach((card) => {
+        const nid = card.dataset.node;
+        const isPartner = focus.active && focus.nodeIds.has(nid) && nid !== ui.selectedBoardNode;
+        card.classList.toggle("is-focus-partner", isPartner);
+        const shouldDim =
+          Boolean(ui.boardDimCompleted) &&
+          card.classList.contains("is-complete") &&
+          nid !== ui.selectedBoardNode &&
+          !(focus.active && focus.nodeIds.has(nid));
+        card.classList.toggle("is-dimmed", shouldDim);
+      });
+    }
+
+    if (dedEl) {
+      dedEl.querySelectorAll(".deduction-card[data-link-id]").forEach((el) => {
+        const lid = el.dataset.linkId;
+        el.classList.toggle("is-active-deduction", ui.highlightedBoardLinkId === lid);
+      });
+    }
+
+    drawBoardStrings();
+  }
+
   function renderDetectiveBoard() {
     const state = ctx.state;
     const data = ctx.data;
@@ -647,31 +745,136 @@
     if (!statusEl || !gridEl) return;
 
     const foundLinks = state.boardLinksFound;
-    const selEv = ui.selectedBoardNode ? data.evidence[ui.selectedBoardNode] : null;
-    statusEl.innerHTML = `
-      <div>
-        ${
-          selEv
-            ? `🧵 Обрано: <strong>${selEv.icon} ${escapeHtml(selEv.short)}</strong> — тепер натисни на другий доказ, який утворює з ним пару або суперечність!`
-            : `🧵 Натискай на дві пов’язані картки доказів, щоб натягнути між ними <strong>червону нитку</strong> й підтвердити дедукцію.`
-        }
-      </div>
-      <div><strong style="color:var(--amber);">Зв’язків: ${foundLinks.length} / ${data.board.links.length}</strong></div>
-    `;
+    if (ui.highlightedBoardLinkId && !foundLinks.includes(ui.highlightedBoardLinkId)) {
+      ui.highlightedBoardLinkId = null;
+    }
 
-    const linkedNodeIds = new Set();
-    data.board.links.forEach((lk) => {
-      if (foundLinks.includes(lk.id)) {
-        lk.pair.forEach((id) => linkedNodeIds.add(id));
+    const nodeStatsMap = {};
+    let completedNodesCount = 0;
+    data.board.nodes.forEach((node) => {
+      const stats = getBoardNodeStats(node.id);
+      nodeStatsMap[node.id] = stats;
+      if (SLID.hasEvidence(node.id) && stats.isComplete) {
+        completedNodesCount += 1;
       }
     });
+
+    if (completedNodesCount === 0 && ui.boardDimCompleted) {
+      ui.boardDimCompleted = false;
+    }
+
+    const selEv = ui.selectedBoardNode ? data.evidence[ui.selectedBoardNode] : null;
+    const selStats = selEv ? nodeStatsMap[ui.selectedBoardNode] : null;
+    const activeHighlightLink = ui.highlightedBoardLinkId
+      ? data.board.links.find((lk) => lk.id === ui.highlightedBoardLinkId)
+      : null;
+
+    statusEl.classList.toggle("is-selecting", Boolean(selEv));
+
+    if (selEv) {
+      const selNum = SLID.getEvidenceNumber(selEv.id);
+      const selPill = selStats.isComplete
+        ? `<span class="board-link-pill is-complete">✓ Усі зв’язки (${selStats.foundCount}/${selStats.totalCount})</span>`
+        : `<span class="board-link-pill ${selStats.foundCount > 0 ? "is-partial" : "is-open"}">🧵 ${selStats.foundCount}/${selStats.totalCount}</span>`;
+      const partnersNote = selStats.partners.length
+        ? `<div class="board-sel-partners">Уже з’єднано з: ${selStats.partners
+            .map((p) => `<span>№ ${p.partnerNum} · ${escapeHtml(p.partnerEv.short)}</span>`)
+            .join(", ")}</div>`
+        : "";
+      const selHint = selStats.isComplete
+        ? "Усі зв’язки цієї картки вже знайдено — обери іншу картку або натисни «Скасувати»."
+        : "Тепер натисни на другий доказ, який утворює з ним пару або суперечність.";
+
+      statusEl.innerHTML = `
+        <div class="board-sel-panel">
+          <div class="board-sel-head">
+            <div class="board-sel-title">
+              <span>🧵 Обрано:</span>
+              <strong>${selEv.icon} № ${selNum} · ${escapeHtml(selEv.short)}</strong>
+              ${selPill}
+            </div>
+            <div class="board-sel-actions">
+              <button id="board-sel-inspect-btn" class="btn btn-secondary btn-sm" type="button">🔍 Оглянути</button>
+              <button id="board-sel-cancel-btn" class="btn btn-secondary btn-sm" type="button">✕ Скасувати</button>
+            </div>
+          </div>
+          <p class="board-sel-summary">${escapeHtml(selEv.summary)}</p>
+          ${partnersNote}
+          <div class="board-sel-hint">${selHint}</div>
+        </div>
+      `;
+
+      const inspectBtn = document.getElementById("board-sel-inspect-btn");
+      if (inspectBtn) {
+        inspectBtn.addEventListener("click", () => openEvidenceLightbox(selEv.id));
+      }
+      const cancelBtn = document.getElementById("board-sel-cancel-btn");
+      if (cancelBtn) {
+        cancelBtn.addEventListener("click", () => {
+          SLID.SFX.pinKey();
+          ui.selectedBoardNode = null;
+          renderDetectiveBoard();
+        });
+      }
+    } else {
+      const highlightBar = activeHighlightLink
+        ? `<div class="board-highlight-banner">
+            <span>🔎 Підсвічено зв’язок: <strong>${escapeHtml(activeHighlightLink.title)}</strong></span>
+            <button id="board-clear-highlight-btn" class="board-mini-btn" type="button">✕ Показати всі</button>
+          </div>`
+        : "";
+
+      statusEl.innerHTML = `
+        <div class="board-status-row">
+          <div class="board-status-text">
+            🧵 Натискай на дві пов’язані картки доказів, щоб натягнути між ними <strong>червону нитку</strong>. Натисни <strong>🔍</strong> на картці, щоб швидко оглянути оригінал.
+          </div>
+          <div class="board-status-right">
+            ${
+              completedNodesCount > 0
+                ? `<button id="board-dim-toggle-btn" class="board-dim-btn ${ui.boardDimCompleted ? "active" : ""}" type="button" aria-pressed="${Boolean(ui.boardDimCompleted)}">
+                    ${ui.boardDimCompleted ? "👁️ Показати завершені" : `✓ Приглушити завершені (${completedNodesCount})`}
+                  </button>`
+                : ""
+            }
+            <span class="board-counter-pill">Зв’язків: <strong>${foundLinks.length} / ${data.board.links.length}</strong></span>
+          </div>
+        </div>
+        ${highlightBar}
+      `;
+
+      const dimBtn = document.getElementById("board-dim-toggle-btn");
+      if (dimBtn) {
+        dimBtn.addEventListener("click", () => {
+          SLID.SFX.pinKey();
+          ui.boardDimCompleted = !ui.boardDimCompleted;
+          renderDetectiveBoard();
+        });
+      }
+      const clearHiBtn = document.getElementById("board-clear-highlight-btn");
+      if (clearHiBtn) {
+        clearHiBtn.addEventListener("click", () => {
+          SLID.SFX.pinKey();
+          ui.highlightedBoardLinkId = null;
+          renderDetectiveBoard();
+        });
+      }
+    }
+
+    const focus = getActiveBoardFocus();
 
     gridEl.innerHTML = data.board.nodes
       .map((node) => {
         const unlocked = SLID.hasEvidence(node.id);
         const ev = data.evidence[node.id];
+        const stats = nodeStatsMap[node.id];
         const isSel = ui.selectedBoardNode === node.id;
-        const isLinked = linkedNodeIds.has(node.id);
+        const isPartner = focus.active && focus.nodeIds.has(node.id) && !isSel;
+        const isDimmed =
+          Boolean(ui.boardDimCompleted) &&
+          stats.isComplete &&
+          !isSel &&
+          !(focus.active && focus.nodeIds.has(node.id));
 
         if (!unlocked || !ev) {
           return `
@@ -683,22 +886,89 @@
             </div>
           `;
         }
+
+        const num = SLID.getEvidenceNumber(node.id);
+        const linkBadgeHtml = stats.isComplete
+          ? `<span class="board-link-pill is-complete" title="Усі зв’язки цієї картки знайдено">✓ ${stats.foundCount}/${stats.totalCount}</span>`
+          : stats.foundCount > 0
+            ? `<span class="board-link-pill is-partial" title="Знайдено ${stats.foundCount} із ${stats.totalCount} зв’язків">🧵 ${stats.foundCount}/${stats.totalCount}</span>`
+            : `<span class="board-link-pill is-open" title="Поки без ниток (потрібно зв’язків: ${stats.totalCount})">0/${stats.totalCount}</span>`;
+
+        const partnersHtml = stats.partners.length
+          ? `<div class="board-card-links">
+              ${stats.partners
+                .map(
+                  (p) =>
+                    `<span class="board-partner-tag" title="З’єднано: ${escapeHtml(p.title)}">🧵 № ${p.partnerNum} · ${escapeHtml(p.partnerEv.short)}</span>`
+                )
+                .join("")}
+            </div>`
+          : "";
+
         return `
-          <button class="board-card ${isSel ? "selected" : ""} ${isLinked ? "linked" : ""}" data-node="${node.id}" data-cat="${ev.category}" type="button">
+          <div
+            class="board-card ${isSel ? "selected" : ""} ${stats.isLinked ? "linked" : ""} ${stats.isComplete ? "is-complete" : ""} ${isDimmed ? "is-dimmed" : ""} ${isPartner ? "is-focus-partner" : ""}"
+            data-node="${node.id}"
+            data-cat="${ev.category}"
+            role="button"
+            tabindex="0"
+            aria-pressed="${isSel}"
+          >
             <span class="board-pin" data-pin="${node.id}"></span>
             <div class="board-card-top">
-              <span class="board-card-ico">${ev.icon}</span>
-              <span class="board-card-num">№ ${SLID.getEvidenceNumber(node.id)}</span>
+              <div class="board-card-id">
+                <span class="board-card-ico">${ev.icon}</span>
+                <span class="board-card-num">№ ${num}</span>
+              </div>
+              <div class="board-card-tools">
+                ${linkBadgeHtml}
+                <button
+                  class="board-inspect-btn"
+                  data-inspect-ev="${node.id}"
+                  type="button"
+                  title="Оглянути оригінал доказу"
+                  aria-label="Оглянути оригінал: ${escapeHtml(ev.short)}"
+                >🔍</button>
+              </div>
             </div>
             <div class="board-card-title">${escapeHtml(ev.short)}</div>
-            <div class="board-card-sub">${escapeHtml(ev.categoryLabel)}</div>
-          </button>
+            <div class="board-card-summary">${escapeHtml(ev.summary)}</div>
+            ${partnersHtml}
+          </div>
         `;
       })
       .join("");
 
-    gridEl.querySelectorAll("button.board-card").forEach((card) => {
-      card.addEventListener("click", () => handleBoardCardClick(card.dataset.node));
+    gridEl.querySelectorAll(".board-card:not(.locked)").forEach((card) => {
+      const nodeId = card.dataset.node;
+      card.addEventListener("click", (e) => {
+        if (e.target.closest(".board-inspect-btn")) return;
+        handleBoardCardClick(nodeId);
+      });
+      card.addEventListener("keydown", (e) => {
+        if (e.target.closest(".board-inspect-btn")) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          handleBoardCardClick(nodeId);
+        }
+      });
+      card.addEventListener("mouseenter", () => {
+        ui.hoveredBoardNodeId = nodeId;
+        updateBoardFocusVisuals();
+      });
+      card.addEventListener("mouseleave", () => {
+        if (ui.hoveredBoardNodeId === nodeId) {
+          ui.hoveredBoardNodeId = null;
+          updateBoardFocusVisuals();
+        }
+      });
+    });
+
+    gridEl.querySelectorAll(".board-inspect-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openEvidenceLightbox(btn.dataset.inspectEv);
+      });
     });
 
     const dedEl = document.getElementById("board-deductions");
@@ -706,16 +976,62 @@
       const activeLinks = data.board.links.filter((lk) => foundLinks.includes(lk.id));
       dedEl.innerHTML = activeLinks.length
         ? activeLinks
-            .map(
-              (lk) => `
-            <div class="deduction-card">
-              <strong>🧵 ${escapeHtml(lk.title)}</strong>
-              <p>${escapeHtml(lk.conclusion)}</p>
-            </div>
-          `
-            )
+            .map((lk) => {
+              const evA = data.evidence[lk.pair[0]];
+              const evB = data.evidence[lk.pair[1]];
+              const numA = SLID.getEvidenceNumber(lk.pair[0]);
+              const numB = SLID.getEvidenceNumber(lk.pair[1]);
+              const isHighlighted = ui.highlightedBoardLinkId === lk.id;
+              return `
+                <article class="deduction-card ${isHighlighted ? "is-active-deduction" : ""}" data-link-id="${lk.id}">
+                  <div class="deduction-card-head">
+                    <strong>🧵 ${escapeHtml(lk.title)}</strong>
+                    <button class="deduction-focus-btn" data-focus-link="${lk.id}" type="button" title="Підсвітити цю нитку на дошці">
+                      ${isHighlighted ? "✓ На дошці" : "🎯 На дошці"}
+                    </button>
+                  </div>
+                  <div class="deduction-card-pair">
+                    ${
+                      evA
+                        ? `<button class="deduction-mini-chip" data-inspect-ev="${lk.pair[0]}" type="button" title="Оглянути оригінал">${evA.icon} № ${numA} · ${escapeHtml(evA.short)}</button>`
+                        : ""
+                    }
+                    <span class="deduction-mini-sep" aria-hidden="true">━━</span>
+                    ${
+                      evB
+                        ? `<button class="deduction-mini-chip" data-inspect-ev="${lk.pair[1]}" type="button" title="Оглянути оригінал">${evB.icon} № ${numB} · ${escapeHtml(evB.short)}</button>`
+                        : ""
+                    }
+                  </div>
+                  <p>${escapeHtml(lk.conclusion)}</p>
+                </article>
+              `;
+            })
             .join("")
         : `<div class="muted" style="font-size:0.86rem;">Поки не протягнуто жодної червоної нитки. Збери докази й з’єднай першу пару фактів!</div>`;
+
+      dedEl.querySelectorAll("[data-inspect-ev]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openEvidenceLightbox(btn.dataset.inspectEv);
+        });
+      });
+
+      dedEl.querySelectorAll("[data-focus-link]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const lid = btn.dataset.focusLink;
+          SLID.SFX.pinKey();
+          ui.selectedBoardNode = null;
+          ui.highlightedBoardLinkId = ui.highlightedBoardLinkId === lid ? null : lid;
+          renderDetectiveBoard();
+          if (ui.highlightedBoardLinkId) {
+            const wrap = document.getElementById("corkboard-wrap");
+            if (wrap && typeof wrap.scrollIntoView === "function") {
+              wrap.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            }
+          }
+        });
+      });
     }
 
     if (typeof requestAnimationFrame === "function") {
@@ -762,20 +1078,30 @@
     const escapeHtml = SLID.escapeHtml;
     const evA = data && data.evidence ? data.evidence[match.pair[0]] : null;
     const evB = data && data.evidence ? data.evidence[match.pair[1]] : null;
-    const labelA = evA ? `${evA.icon} ${escapeHtml(evA.short)}` : escapeHtml(match.pair[0]);
-    const labelB = evB ? `${evB.icon} ${escapeHtml(evB.short)}` : escapeHtml(match.pair[1]);
+    const numA = SLID.getEvidenceNumber(match.pair[0]);
+    const numB = SLID.getEvidenceNumber(match.pair[1]);
+    const labelA = evA ? `${evA.icon} № ${numA} · ${escapeHtml(evA.short)}` : escapeHtml(match.pair[0]);
+    const labelB = evB ? `${evB.icon} № ${numB} · ${escapeHtml(evB.short)}` : escapeHtml(match.pair[1]);
 
     if (titleEl) {
       titleEl.textContent = "Сформулюй висновок";
     }
 
+    const recapItems = [
+      evA ? `<div class="deduction-recap-item"><strong>${evA.icon} № ${numA}:</strong> ${escapeHtml(evA.summary)}</div>` : "",
+      evB ? `<div class="deduction-recap-item"><strong>${evB.icon} № ${numB}:</strong> ${escapeHtml(evB.summary)}</div>` : ""
+    ]
+      .filter(Boolean)
+      .join("");
+
     const shuffled = shuffleArray(ded.options);
     body.innerHTML = `
       <div class="deduction-pair">
-        <span class="deduction-chip">${labelA}</span>
+        <button class="deduction-chip is-clickable" type="button" data-deduction-inspect="${escapeHtml(match.pair[0])}" title="Натисни, щоб оглянути оригінал доказу">${labelA} <span class="deduction-chip-ico" aria-hidden="true">🔍</span></button>
         <span class="deduction-thread-sep" aria-hidden="true">━━━</span>
-        <span class="deduction-chip">${labelB}</span>
+        <button class="deduction-chip is-clickable" type="button" data-deduction-inspect="${escapeHtml(match.pair[1])}" title="Натисни, щоб оглянути оригінал доказу">${labelB} <span class="deduction-chip-ico" aria-hidden="true">🔍</span></button>
       </div>
+      ${recapItems ? `<div class="deduction-recap">${recapItems}</div>` : ""}
       <p class="deduction-question">${escapeHtml(ded.question)}</p>
       <div class="deduction-options" role="group" aria-label="Варіанти висновку">
         ${shuffled
@@ -790,6 +1116,12 @@
       </div>
       <div id="deduction-feedback" class="deduction-feedback hidden" role="status" aria-live="polite"></div>
     `;
+
+    body.querySelectorAll("[data-deduction-inspect]").forEach((chipBtn) => {
+      chipBtn.addEventListener("click", () => {
+        openEvidenceLightbox(chipBtn.dataset.deductionInspect);
+      });
+    });
 
     const feedbackEl = body.querySelector("#deduction-feedback");
     const optionButtons = Array.from(body.querySelectorAll(".deduction-opt-btn"));
@@ -842,6 +1174,8 @@
     const data = ctx.data;
     if (!state || !data || !data.board) return;
 
+    ui.highlightedBoardLinkId = null;
+
     if (!ui.selectedBoardNode) {
       SLID.SFX.pinKey();
       ui.selectedBoardNode = nodeId;
@@ -849,6 +1183,7 @@
       return;
     }
     if (ui.selectedBoardNode === nodeId) {
+      SLID.SFX.pinKey();
       ui.selectedBoardNode = null;
       renderDetectiveBoard();
       return;
@@ -872,7 +1207,8 @@
         }
         return;
       } else {
-        SLID.showToast("ДОШКА ЗВ’ЯЗКІВ", "Ця червона нитка вже натягнута!");
+        ui.highlightedBoardLinkId = match.id;
+        SLID.showToast("ДОШКА ЗВ’ЯЗКІВ", `Ця червона нитка вже натягнута: «${match.title}».`);
       }
     } else {
       SLID.SFX.forensicMiss();
@@ -892,8 +1228,19 @@
     svg.setAttribute("viewBox", `0 0 ${wrapRect.width} ${wrapRect.height}`);
     svg.innerHTML = "";
 
-    data.board.links.forEach((lk) => {
-      if (!state.boardLinksFound.includes(lk.id)) return;
+    const focus = getActiveBoardFocus();
+    const activeFoundLinks = data.board.links.filter((lk) => state.boardLinksFound.includes(lk.id));
+
+    // Спершу малюємо приглушені лінії, потім підсвічені — щоб активна нитка завжди була зверху
+    const orderedLinks = focus.active
+      ? activeFoundLinks.slice().sort((a, b) => {
+          const aHit = focus.linkIds.has(a.id) ? 1 : 0;
+          const bHit = focus.linkIds.has(b.id) ? 1 : 0;
+          return aHit - bHit;
+        })
+      : activeFoundLinks;
+
+    orderedLinks.forEach((lk) => {
       const pinA = wrap.querySelector(`[data-pin="${lk.pair[0]}"]`);
       const pinB = wrap.querySelector(`[data-pin="${lk.pair[1]}"]`);
       if (!pinA || !pinB) return;
@@ -908,18 +1255,24 @@
       const cx = (x1 + x2) / 2;
       const cy = (y1 + y2) / 2 + 26;
 
-      const shadow = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      shadow.setAttribute("d", `M ${x1} ${y1 + 3} Q ${cx} ${cy + 5} ${x2} ${y2 + 3}`);
-      shadow.setAttribute("stroke", "rgba(0,0,0,0.55)");
-      shadow.setAttribute("stroke-width", "4");
-      shadow.setAttribute("fill", "none");
-      svg.appendChild(shadow);
+      const isFocused = focus.active && focus.linkIds.has(lk.id);
+      const isFaded = focus.active && !isFocused;
+
+      if (!isFaded) {
+        const shadow = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        shadow.setAttribute("d", `M ${x1} ${y1 + 3} Q ${cx} ${cy + 5} ${x2} ${y2 + 3}`);
+        shadow.setAttribute("stroke", isFocused ? "rgba(255, 196, 86, 0.35)" : "rgba(0,0,0,0.55)");
+        shadow.setAttribute("stroke-width", isFocused ? "7" : "4");
+        shadow.setAttribute("fill", "none");
+        svg.appendChild(shadow);
+      }
 
       const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
       path.setAttribute("d", `M ${x1} ${y1} Q ${cx} ${cy} ${x2} ${y2}`);
-      path.setAttribute("stroke", "#e04848");
-      path.setAttribute("stroke-width", "2.6");
+      path.setAttribute("stroke", isFocused ? "#ff6b6b" : "#e04848");
+      path.setAttribute("stroke-width", isFocused ? "3.4" : "2.4");
       path.setAttribute("stroke-linecap", "round");
+      path.setAttribute("stroke-opacity", isFaded ? "0.18" : isFocused ? "1" : "0.86");
       path.setAttribute("fill", "none");
       svg.appendChild(path);
     });
