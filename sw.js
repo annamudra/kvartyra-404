@@ -1,5 +1,5 @@
-/* Service Worker платформи інтерактивних детективів «Слід» (v4.3.4) */
-const CACHE_NAME = "slid-v4.3.4";
+/* Service Worker платформи інтерактивних детективів «Слід» (v4.3.5) */
+const CACHE_NAME = "slid-v4.3.5";
 
 const PRECACHE_URLS = [
   "./",
