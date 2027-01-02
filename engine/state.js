@@ -60,6 +60,11 @@
         unlockedNotes: [],
         openTranscripts: {},
         photoExifOpen: false,
+        wineSamplesCollected: false,
+        labTested: {},
+        labActiveSample: "",
+        labWrongAttempts: 0,
+        noteLightRevealed: false,
         activeCctv: firstCam,
         compareMode: false,
         compareLeft: firstCam,
@@ -193,6 +198,21 @@
 
       if (typeof merged.mapAutoEnter !== "boolean") merged.mapAutoEnter = true;
       if (typeof merged.callsViewed !== "boolean") merged.callsViewed = false;
+      if (!merged.labTested || typeof merged.labTested !== "object" || Array.isArray(merged.labTested)) {
+        merged.labTested = {};
+      }
+      if (typeof merged.wineSamplesCollected !== "boolean") merged.wineSamplesCollected = false;
+      if (typeof merged.noteLightRevealed !== "boolean") merged.noteLightRevealed = false;
+      if (typeof merged.labActiveSample !== "string") merged.labActiveSample = "";
+      if (typeof merged.labWrongAttempts !== "number" || !Number.isFinite(merged.labWrongAttempts)) {
+        merged.labWrongAttempts = 0;
+      }
+      const detLocDef = ((data.cityMap && data.cityMap.locations) || []).find(
+        (l) => l && l.id === merged.detectiveLocation
+      );
+      if (detLocDef && detLocDef.requiresStateFlag && !merged[detLocDef.requiresStateFlag]) {
+        merged.detectiveLocation = startLoc;
+      }
       if (merged.solvedTrueEnding && !merged.unlockedEndings.includes("true_ending")) {
         merged.unlockedEndings.push("true_ending");
       }
@@ -294,6 +314,9 @@
       SLID.SFX.evidenceFound();
       const ev = data.evidence[id];
       SLID.showToast(`ДОКАЗ № ${SLID.getEvidenceNumber(id)} · У БЛОКНОТІ`, `${ev.icon} ${ev.title}`, ev.category);
+      if (typeof SLID.animateEvidenceToDock === "function") {
+        SLID.animateEvidenceToDock(id);
+      }
     }
     syncEvidenceSuspectDiscoveries(id, false);
     return true;
@@ -303,6 +326,9 @@
     SLID.stopVoicePlayback();
     if (SLID.cancelTypewriter) SLID.cancelTypewriter();
     if (SLID.cancelMapTravel) SLID.cancelMapTravel(true);
+    if (typeof document !== "undefined") {
+      document.querySelectorAll(".evidence-flying-card").forEach((el) => el.remove());
+    }
 
     const prevState = ctx.state || {};
     const savedEndings = Array.isArray(prevState.unlockedEndings) ? [...prevState.unlockedEndings] : [];
@@ -329,6 +355,9 @@
     SLID.switchTab("map");
     const prologue = document.getElementById("prologue-overlay");
     if (prologue) prologue.classList.remove("hidden");
+    if (typeof SLID.syncEvidenceDockVisibility === "function") {
+      SLID.syncEvidenceDockVisibility();
+    }
 
     const title = (ctx.data && ctx.data.meta && ctx.data.meta.title) || "Справу";
     SLID.showToast("НОВА ГРА", `Справу «${title}» розпочато спочатку.`);

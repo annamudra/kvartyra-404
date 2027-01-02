@@ -123,7 +123,7 @@
           </div>
 
           <div>
-            <div class="ios-home-hint">Натисни смугу внизу, щоб повернутись на домашній екран</div>
+            <div class="ios-home-hint">Натисніть смугу внизу, щоб повернутись на домашній екран</div>
             <div class="ios-dock">
               <button class="ios-app-btn" data-app="calls" type="button" aria-label="Телефон">
                 <span class="ios-squircle app-phone">${IOS_ICONS.phone}</span>
@@ -372,7 +372,7 @@
                     <span class="chat-unread-dot ${unread ? "" : "read"}"></span>
                     ${
                       c.avatar
-                        ? `<img loading="lazy" decoding="async" src="${c.avatar}" alt="${escapeHtml(c.name)}" class="chat-avatar" />`
+                        ? `<img decoding="async" src="${c.avatar}" alt="${escapeHtml(c.name)}" class="chat-avatar" />`
                         : `<div class="chat-avatar">${escapeHtml(c.initials || "?")}</div>`
                     }
                     <div class="chat-row-info">
@@ -518,7 +518,7 @@
           <div class="imsg-contact-center">
             ${
               chat.avatar
-                ? `<img loading="lazy" decoding="async" src="${chat.avatar}" alt="${escapeHtml(chat.name)}" class="imsg-mini-avatar" />`
+                ? `<img decoding="async" src="${chat.avatar}" alt="${escapeHtml(chat.name)}" class="imsg-mini-avatar" />`
                 : `<div class="imsg-mini-avatar">${escapeHtml(chat.initials || "?")}</div>`
             }
             <div class="imsg-contact-name">${escapeHtml(chat.name)} ›</div>
@@ -624,7 +624,7 @@
     audio.play().catch(() => {
       playBtn.textContent = "▶";
       if (di) di.classList.remove("playing");
-      SLID.showToast("АУДІО", "Натисни «Показати транскрипцію», щоб прочитати текст голосового.");
+      SLID.showToast("АУДІО", "Натисніть «Показати транскрипцію», щоб прочитати текст голосового.");
     });
   }
 
@@ -655,7 +655,7 @@
           <div class="ios-contact-sheet">
             ${
               call.avatar
-                ? `<img loading="lazy" decoding="async" src="${call.avatar}" alt="${escapeHtml(call.name)}" class="contact-big-avatar" />`
+                ? `<img decoding="async" src="${call.avatar}" alt="${escapeHtml(call.name)}" class="contact-big-avatar" />`
                 : `<div class="contact-big-avatar">${escapeHtml(call.initials || "?")}</div>`
             }
             <div class="contact-sheet-name">${escapeHtml(call.name)}</div>
@@ -805,7 +805,7 @@
                     (g) => `
                   <button class="ios-photo-tile" data-open-photo="${g.id}" type="button" title="${escapeHtml(g.title)}">
                     <div class="ios-tile-mini ${g.thumbClass}">
-                      ${g.thumbImg ? `<img loading="lazy" decoding="async" src="${g.thumbImg}" alt="${escapeHtml(g.title)}" />` : ""}
+                      ${g.thumbImg ? `<img decoding="async" src="${g.thumbImg}" width="1152" height="864" alt="${escapeHtml(g.title)}" />` : ""}
                       <span class="ios-tile-date">${escapeHtml(g.date.split("·")[0].trim())}</span>
                     </div>
                   </button>
@@ -814,7 +814,7 @@
                   .join("")}
               </div>
               <div class="ios-photos-footer">
-                ${gallery.length} фото · Натисни на знімок, щоб роздивитися
+                ${gallery.length} фото · Натисніть на знімок, щоб роздивитися
               </div>
               <div style="padding: 8px 14px 12px;">
                 <button id="log-gallery-btn" class="btn btn-amber btn-sm ${logged ? "logged" : ""}" style="width:100%;" type="button">
@@ -865,7 +865,7 @@
         </div>
 
         <div class="ios-photo-viewer">
-          <div class="ios-photo-stage" id="ios-photo-tap" title="Натисни, щоб збільшити на весь екран">
+          <div class="ios-photo-stage" id="ios-photo-tap" title="Натисніть, щоб збільшити на весь екран">
             ${photo.html}
           </div>
 

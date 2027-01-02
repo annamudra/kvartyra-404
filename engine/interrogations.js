@@ -43,29 +43,17 @@
   }
 
   function cancelTypewriter() {
-    if (ui.typewriterTimer) {
-      clearInterval(ui.typewriterTimer);
-      ui.typewriterTimer = null;
-    }
-    if (ui.typewriterFinishFn) {
-      ui.typewriterFinishFn();
-      ui.typewriterFinishFn = null;
-    }
+    ui.typewriterTimer = null;
+    ui.typewriterFinishFn = null;
   }
 
-  function renderInterrogations(animateLast = false) {
+  function renderInterrogations() {
     const state = ctx.state;
     const data = ctx.data;
     if (!state || !data) return;
     const escapeHtml = SLID.escapeHtml;
 
-    if (ui.typewriterTimer) {
-      clearInterval(ui.typewriterTimer);
-      ui.typewriterTimer = null;
-    }
-    if (!animateLast && ui.typewriterFinishFn) {
-      ui.typewriterFinishFn();
-    }
+    ui.typewriterTimer = null;
     ui.typewriterFinishFn = null;
 
     const discoveredSuspects = SLID.getDiscoveredSuspects();
@@ -105,7 +93,7 @@
       .join("");
 
     const lockedTitle =
-      "Знайди зачіпку на місці події, у смартфоні або на камерах, щоб вийти на цього фігуранта";
+      "Знайдіть зачіпку на місці події, у смартфоні або на камерах, щоб вийти на цього фігуранта";
     const lockedHtml = undiscoveredSuspects
       .map(
         () => `
@@ -114,7 +102,7 @@
             <div>
               <div class="suspect-tab-name">Невідомий фігурант</div>
               <div class="suspect-tab-meta">Особу не встановлено</div>
-              <span class="suspect-breaks-pill locked-pill">🔒 Шукай сліди</span>
+              <span class="suspect-breaks-pill locked-pill">🔒 Шукайте сліди</span>
             </div>
           </button>
         `
@@ -144,7 +132,7 @@
         SLID.SFX.pinKey();
         const lockedMsg =
           (data.ui && data.ui.lockedSuspectToast) ||
-          "Досліди місце події, смартфон або камери — нові люди відкриються, щойно натрапиш на їхній слід.";
+          "Дослідіть місце події, смартфон або камери — нові люди відкриються, щойно натрапите на їхній слід.";
         SLID.showToast("🔒 ФІГУРАНТА ЩЕ НЕ ВИЯВЛЕНО", lockedMsg);
       });
     });
@@ -164,7 +152,7 @@
       ? `<div class="suspect-twist-list">${suspectTwists
           .map(
             (st) =>
-              `<button class="suspect-twist-pill ${st.tone}" data-open-twist="${st.id}" type="button" title="Натисни, щоб перечитати повідомлення">${escapeHtml(st.text)}</button>`
+              `<button class="suspect-twist-pill ${st.tone}" data-open-twist="${st.id}" type="button" title="Натисніть, щоб перечитати повідомлення">${escapeHtml(st.text)}</button>`
           )
           .join("")}</div>`
       : "";
@@ -225,48 +213,18 @@
     const logEl = document.getElementById("dialogue-log");
     const history = state.dialogueHistory[suspect.id] || [];
     if (logEl) {
+      if (logEl.hasAttribute("title")) logEl.removeAttribute("title");
       logEl.innerHTML = history
-        .map((entry, idx) => {
-          const isLastAnimated = animateLast && idx === history.length - 1;
-          return `
+        .map(
+          (entry) => `
             <div class="log-entry ${entry.kind}">
               <span class="log-speaker">${escapeHtml(entry.speaker)}</span>
-              <div ${isLastAnimated ? 'id="typewriter-target"' : ""}>${isLastAnimated ? "" : escapeHtml(entry.text)}</div>
+              <div>${escapeHtml(entry.text)}</div>
             </div>
-          `;
-        })
+          `
+        )
         .join("");
       logEl.scrollTop = logEl.scrollHeight;
-
-      if (animateLast && history.length > 0) {
-        const fullText = history[history.length - 1].text;
-        const target = document.getElementById("typewriter-target");
-        if (target) {
-          let i = 0;
-          let localTimer = null;
-          const finish = () => {
-            if (localTimer) {
-              clearInterval(localTimer);
-              if (ui.typewriterTimer === localTimer) ui.typewriterTimer = null;
-              localTimer = null;
-            }
-            target.textContent = fullText;
-            logEl.scrollTop = logEl.scrollHeight;
-          };
-          ui.typewriterFinishFn = finish;
-          localTimer = setInterval(() => {
-            i += 3;
-            if (i >= fullText.length) {
-              finish();
-              if (ui.typewriterFinishFn === finish) ui.typewriterFinishFn = null;
-            } else {
-              target.textContent = fullText.slice(0, i);
-              logEl.scrollTop = logEl.scrollHeight;
-            }
-          }, 16);
-          ui.typewriterTimer = localTimer;
-        }
-      }
     }
 
     const qList = document.getElementById("questions-list");
@@ -324,7 +282,7 @@
     }
     state.dialogueHistory[suspect.id].push({
       kind: "detective",
-      speaker: "ТИ (ДЕТЕКТИВ)",
+      speaker: "ВИ (ДЕТЕКТИВ)",
       text: q.text
     });
     state.dialogueHistory[suspect.id].push({
@@ -346,7 +304,7 @@
 
     SLID.saveState();
     SLID.updateCounters();
-    renderInterrogations(true);
+    renderInterrogations();
   }
 
   function getPresentThumbHtml(ev) {
@@ -504,7 +462,7 @@
 
     state.dialogueHistory[suspect.id].push({
       kind: "detective",
-      speaker: `ТИ · ПРЕД’ЯВЛЯЄШ ДОКАЗ: ${ev.short.toUpperCase()}`,
+      speaker: `ВИ · ПРЕД’ЯВЛЯЄТЕ ДОКАЗ: ${ev.short.toUpperCase()}`,
       text: presentLine
     });
 
@@ -585,10 +543,10 @@
 
     SLID.saveState();
     SLID.updateCounters();
-    renderInterrogations(true);
+    renderInterrogations();
   }
 
-  SLID.views.interrogations = () => renderInterrogations(false);
+  SLID.views.interrogations = () => renderInterrogations();
 
   Object.assign(SLID, {
     isQuestionUnlocked,

@@ -1,5 +1,5 @@
-/* Service Worker платформи інтерактивних детективів «Слід» (v4.3.9) */
-const CACHE_NAME = "slid-v4.3.9";
+/* Service Worker платформи інтерактивних детективів «Слід» (v4.8.2) */
+const CACHE_NAME = "slid-v4.8.2";
 
 const PRECACHE_URLS = [
   "./",
@@ -18,6 +18,7 @@ const PRECACHE_URLS = [
   "./engine/map.js",
   "./engine/phone.js",
   "./engine/surveillance.js",
+  "./engine/lab.js",
   "./engine/interrogations.js",
   "./engine/notebook.js",
   "./engine/verdict.js",
@@ -32,6 +33,7 @@ const PRECACHE_URLS = [
   "./assets/cctv-2248.jpg",
   "./assets/favicon.svg",
   "./assets/icon-512.png",
+  "./assets/lab-bench.jpg",
   "./assets/og-cover.jpg",
   "./assets/photo-restaurant.jpg",
   "./assets/portrait-daryna.jpg",
@@ -43,6 +45,7 @@ const PRECACHE_URLS = [
   "./assets/room-bathroom.jpg",
   "./assets/room-bedroom.jpg",
   "./assets/room-kitchen.jpg",
+  "./assets/room-lab.jpg",
   "./assets/room-office.jpg"
 ];
 

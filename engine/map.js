@@ -7,10 +7,146 @@
 
   const { ctx, ui } = SLID;
 
+  let mapResizeBound = false;
+
+  function enhanceCityMapSurface() {
+    // Збережено оригінальну темну нео-нуар палітру карти (SVG + CSS).
+  }
+
+  function syncCityMapSvgGeometry() {
+    const svg = document.getElementById("city-map-svg");
+    const nodes = ctx.data && ctx.data.cityMap && ctx.data.cityMap.nodes;
+    if (!svg || !nodes) return;
+
+    const pt = (id) => (nodes[id] ? `${nodes[id].x} ${nodes[id].y}` : null);
+    const segs = [
+      ["12 458", pt("poi_okko"), pt("surveillance"), pt("olena"), pt("hub_khreshchatyk")],
+      [pt("poi_okko"), pt("office"), pt("roman")],
+      [pt("surveillance"), pt("office"), pt("olena")],
+      [pt("apt_404"), pt("surveillance")],
+      [pt("apt_404"), pt("hub_lukianivka"), pt("marko")],
+      [pt("daryna"), pt("surveillance")],
+      [pt("daryna"), pt("hub_lukianivka")],
+      [pt("hub_lukianivka"), pt("olena")],
+      [pt("marko"), pt("hub_khreshchatyk")],
+      [pt("marko"), pt("hub_naberezhna"), pt("hub_bridge_w")],
+      [pt("hub_khreshchatyk"), pt("hub_naberezhna")],
+      [pt("hub_khreshchatyk"), pt("roman"), pt("hub_naberezhna")],
+      [pt("roman"), pt("hub_bridge_w"), pt("hub_bridge_e"), pt("poi_osokorky"), "968 558"]
+    ];
+
+    const roadPaths = svg.querySelectorAll(".map-roads path:not([data-lab-road])");
+    segs.forEach((points, idx) => {
+      const pathEl = roadPaths[idx];
+      if (!pathEl || points.some((p) => !p)) return;
+      pathEl.setAttribute("d", `M ${points.join(" L ")}`);
+    });
+
+    const roadsGroup = svg.querySelector(".map-roads");
+    if (roadsGroup) {
+      roadsGroup.querySelectorAll("path[data-lab-road]").forEach((el) => el.remove());
+      const edges = (ctx.data && ctx.data.cityMap && ctx.data.cityMap.edges) || [];
+      const labIds = new Set(
+        ((ctx.data && ctx.data.cityMap && ctx.data.cityMap.locations) || [])
+          .filter((l) => l && (l.type === "lab" || l.id === "lab"))
+          .map((l) => l.id)
+      );
+      if (nodes.lab) labIds.add("lab");
+      edges.forEach((e) => {
+        if (!e || (!labIds.has(e.from) && !labIds.has(e.to))) return;
+        const p1 = pt(e.from);
+        const p2 = pt(e.to);
+        if (!p1 || !p2) return;
+        const pathEl = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        pathEl.setAttribute("data-lab-road", "1");
+        pathEl.setAttribute("d", `M ${p1} L ${p2}`);
+        roadsGroup.appendChild(pathEl);
+      });
+    }
+
+    if (nodes.apt_404 && nodes.daryna && nodes.surveillance) {
+      const minX = Math.min(nodes.apt_404.x, nodes.daryna.x, nodes.surveillance.x) - 56;
+      const maxX = Math.max(nodes.apt_404.x, nodes.daryna.x, nodes.surveillance.x) + 56;
+      const minY = Math.min(nodes.apt_404.y, nodes.daryna.y, nodes.surveillance.y) - 54;
+      const maxY = Math.max(nodes.apt_404.y, nodes.daryna.y, nodes.surveillance.y) + 42;
+      const complexRect = svg.querySelector(".map-complex-zone rect");
+      const complexLabel = svg.querySelector(".map-complex-zone .map-complex-label");
+      const darynaLink = svg.querySelector(".map-complex-zone .map-daryna-link");
+      if (complexRect) {
+        complexRect.setAttribute("x", String(minX));
+        complexRect.setAttribute("y", String(minY));
+        complexRect.setAttribute("width", String(maxX - minX));
+        complexRect.setAttribute("height", String(maxY - minY));
+      }
+      if (complexLabel) {
+        complexLabel.setAttribute("x", String(Math.round((minX + maxX) / 2)));
+        complexLabel.setAttribute("y", String(minY - 12));
+      }
+      if (darynaLink) {
+        darynaLink.setAttribute("x1", String(nodes.apt_404.x));
+        darynaLink.setAttribute("y1", String(nodes.apt_404.y));
+        darynaLink.setAttribute("x2", String(nodes.daryna.x));
+        darynaLink.setAttribute("y2", String(nodes.daryna.y));
+      }
+    }
+
+    const m06Tag = Array.from(svg.querySelectorAll(".map-labels .map-road-tag")).find((el) =>
+      (el.textContent || "").includes("М06")
+    );
+    if (m06Tag && nodes.poi_okko) {
+      m06Tag.setAttribute("x", String(Math.max(115, nodes.poi_okko.x)));
+      m06Tag.setAttribute("y", String(Math.min(595, nodes.poi_okko.y + 68)));
+    }
+  }
+
+  function clampMapPinElements() {
+    const wrap = document.getElementById("city-map-wrap");
+    const pinsLayer = document.getElementById("map-pins-layer");
+    if (!wrap || !pinsLayer) return;
+
+    const wrapRect = wrap.getBoundingClientRect();
+    if (!wrapRect.width || !wrapRect.height) return;
+
+    const pad = wrapRect.width <= 480 ? 6 : 8;
+    const minLeft = wrapRect.left + pad;
+    const maxRight = wrapRect.right - pad;
+    const minTop = wrapRect.top + pad;
+    const maxBottom = wrapRect.bottom - pad;
+
+    pinsLayer.querySelectorAll(".map-pin-tag, .map-pin-mini-chip").forEach((el) => {
+      el.style.setProperty("--pin-shift-x", "0px");
+      el.style.setProperty("--pin-shift-y", "0px");
+
+      const rect = el.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+
+      let dx = 0;
+      let dy = 0;
+      if (rect.left < minLeft) {
+        dx = minLeft - rect.left;
+      } else if (rect.right > maxRight) {
+        dx = maxRight - rect.right;
+      }
+      if (rect.top < minTop) {
+        dy = minTop - rect.top;
+      } else if (rect.bottom > maxBottom) {
+        dy = maxBottom - rect.bottom;
+      }
+
+      if (dx !== 0) el.style.setProperty("--pin-shift-x", `${dx.toFixed(1)}px`);
+      if (dy !== 0) el.style.setProperty("--pin-shift-y", `${dy.toFixed(1)}px`);
+    });
+  }
+
+  function scheduleClampMapPins() {
+    requestAnimationFrame(() => clampMapPinElements());
+  }
+
   function getVisibleMapLocations() {
     const data = ctx.data;
     if (!data || !data.cityMap || !Array.isArray(data.cityMap.locations)) return [];
     return data.cityMap.locations.filter((loc) => {
+      if (loc.requiresStateFlag && !(ctx.state && ctx.state[loc.requiresStateFlag])) return false;
       if (loc.requiresEvidence && !SLID.hasEvidence(loc.requiresEvidence)) return false;
       if (loc.type === "suspect" && loc.suspectId && !SLID.isSuspectDiscovered(loc.suspectId)) {
         return false;
@@ -257,7 +393,7 @@
   }
 
   function isEnterableMapLocation(loc) {
-    return Boolean(loc && ["apartment", "office", "phone", "surveillance", "suspect"].includes(loc.type));
+    return Boolean(loc && ["apartment", "office", "phone", "surveillance", "lab", "suspect"].includes(loc.type));
   }
 
   function enterMapLocation(locId) {
@@ -287,6 +423,10 @@
     }
     if (loc.type === "surveillance") {
       SLID.switchTab("surveillance");
+      return;
+    }
+    if (loc.type === "lab") {
+      SLID.switchTab("lab");
       return;
     }
     if (loc.type === "suspect" && loc.suspectId) {
@@ -522,8 +662,21 @@
           }
         }
 
+        if (loc.type === "lab") {
+          const lProg = SLID.getLabProgress ? SLID.getLabProgress() : { found: 0, total: 1 };
+          if (lProg.total > 0 && lProg.found >= lProg.total) {
+            badgesHtml += `<span class="map-pin-badge cracked-badge" title="Токсикологічний висновок підтверджено">✓</span>`;
+          } else {
+            badgesHtml += `<span class="map-pin-badge alert-badge" title="Зразки готові до токсикологічного аналізу">🧪</span>`;
+          }
+        }
+
         if (loc.pinClass) extraClass += ` ${loc.pinClass}`;
-        if (loc.tagPos === "top") extraClass += " tag-top";
+        const xRatio = loc.x / W;
+        const yRatio = loc.y / H;
+        if (loc.tagPos === "top" || (loc.tagPos !== "bottom" && yRatio > 0.82)) extraClass += " tag-top";
+        if (loc.tagAlign === "left" || (!loc.tagAlign && xRatio < 0.22)) extraClass += " tag-align-left";
+        else if (loc.tagAlign === "right" || (!loc.tagAlign && xRatio > 0.78)) extraClass += " tag-align-right";
         if (isHere) {
           extraClass += " is-here";
           badgesHtml += `<span class="map-pin-badge here-badge">ТУТ</span>`;
@@ -531,13 +684,16 @@
         if (isSelected) extraClass += " selected";
 
         if (loc.compactPin) {
-          const sProg = SLID.getSurveillanceCluesProgress();
-          const done = sProg.found >= sProg.total;
+          const cProg =
+            loc.type === "lab"
+              ? (SLID.getLabProgress ? SLID.getLabProgress() : { found: 0, total: 1 })
+              : SLID.getSurveillanceCluesProgress();
+          const done = cProg.total > 0 && cProg.found >= cProg.total;
           const statusChip = isHere
             ? `<span class="map-pin-mini-status here">ТУТ</span>`
             : done
               ? `<span class="map-pin-mini-status done">✓</span>`
-              : `<span class="map-pin-mini-status">${sProg.found}/${sProg.total}</span>`;
+              : `<span class="map-pin-mini-status">${cProg.found}/${cProg.total}</span>`;
           return `
             <button
               class="map-pin is-compact-chip ${extraClass}"
@@ -556,7 +712,9 @@
           `;
         }
 
-        let orbInner = `<img loading="lazy" decoding="async" src="${loc.image}" alt="${escapeHtml(loc.title)}" />`;
+        let orbInner = loc.image
+          ? `<img loading="lazy" decoding="async" src="${loc.image}" alt="${escapeHtml(loc.title)}" />`
+          : `<span>${loc.icon || "🧪"}</span>`;
         if (loc.type === "clue_poi") {
           orbInner = `<span>${loc.icon}</span>`;
         } else if (loc.type === "phone") {
@@ -614,6 +772,8 @@
         }
       });
     });
+
+    scheduleClampMapPins();
   }
 
   function renderCityMapInspector(locId) {
@@ -635,7 +795,7 @@
 
     const isWalk = route.mode && route.mode.startsWith("пішки");
     let rightChip = isHere
-      ? `<span class="map-chip amber">📍 ТИ ЗАРАЗ ТУТ</span>`
+      ? `<span class="map-chip amber">📍 ВИ ЗАРАЗ ТУТ</span>`
       : `<span class="map-chip">${isWalk ? "🚶 1 хв" : `🚗 ~${route.totalMin} хв`}</span>`;
     if (twistOv && twistOv.badge) {
       rightChip = `<span class="map-chip ${twistOv.badgeTone === "danger" ? "crimson" : "amber"}">${escapeHtml(twistOv.badge)}</span>`;
@@ -698,6 +858,27 @@
         </div>
       `;
       actionsHtml = `<button class="btn btn-primary" data-map-action="enter" data-loc="${loc.id}" type="button">📹 Відкрити камери й паркінг</button>`;
+    } else if (loc.type === "lab") {
+      const lProg = SLID.getLabProgress ? SLID.getLabProgress() : { found: 0, total: 1 };
+      const labDone = lProg.total > 0 && lProg.found >= lProg.total;
+      if (labDone) {
+        rightChip = `<span class="map-chip green">✓ ЕКСПЕРТИЗА ГОТОВА</span>`;
+      } else if (loc.instantOpen) {
+        rightChip = `<span class="map-chip amber">⚡ ШВИДКИЙ ДОСТУП</span>`;
+      }
+      statsHtml = `
+        <div class="map-insp-stats">
+          ${lProg.totalTests ? `<span class="stat-chip">Тестів: ${lProg.testedCount || 0} / ${lProg.totalTests}</span>` : ""}
+          <span class="stat-chip">Висновок: ${lProg.found} / ${lProg.total}</span>
+        </div>
+      `;
+      const enterLbl = loc.enterLabel || "🧪 Увійти в лабораторію";
+      const walkLbl = loc.walkEnterLabel || "🚶 Перейти в лабораторію →";
+      const driveLbl = loc.driveEnterLabel || "🚗 Поїхати в лабораторію →";
+      actionsHtml =
+        isHere || loc.instantOpen
+          ? `<button class="btn btn-primary" data-map-action="enter" data-loc="${loc.id}" type="button">${escapeHtml(enterLbl)}</button>`
+          : `<button class="btn btn-primary" data-map-action="travel-enter" data-loc="${loc.id}" type="button">${escapeHtml(isWalk ? walkLbl : driveLbl)}</button>`;
     } else if (loc.type === "suspect" && loc.suspectId && data.suspects[loc.suspectId]) {
       const s = data.suspects[loc.suspectId];
       const broken = s.confrontations.filter((c) => state.brokenConfrontations[c.id]).length;
@@ -840,6 +1021,11 @@
         } else if (loc.type === "surveillance") {
           const sProg = SLID.getSurveillanceCluesProgress();
           sub = `Камери та паркінг · ${sProg.found}/${sProg.total}`;
+        } else if (loc.type === "lab") {
+          const lProg = SLID.getLabProgress ? SLID.getLabProgress() : { found: 0, total: 1 };
+          sub = lProg.total > 0
+            ? `Токсикологічний скринінг · ${lProg.found}/${lProg.total}`
+            : "Токсикологічний скринінг";
         }
 
         let thumb = `<img loading="lazy" decoding="async" src="${loc.image}" alt="" class="map-roster-thumb" />`;
@@ -875,7 +1061,7 @@
 
     const hiddenSub =
       uiCfg.mapHiddenSuspectsSub ||
-      "Оглядай місце події, смартфон і камери — нові люди з’являться на карті автоматично.";
+      "Оглядайте місце події, смартфон і камери — нові люди з’являться на карті автоматично.";
     const hiddenHtml =
       hiddenSuspects.length > 0
         ? `
@@ -925,6 +1111,18 @@
     const state = ctx.state;
     const data = ctx.data;
     if (!state || !data || !data.cityMap) return;
+    enhanceCityMapSurface();
+    syncCityMapSvgGeometry();
+
+    if (!mapResizeBound) {
+      mapResizeBound = true;
+      window.addEventListener("resize", () => {
+        if (ctx.state && ctx.state.activeTab === "map") {
+          scheduleClampMapPins();
+        }
+      });
+    }
+
     const visible = getVisibleMapLocations();
     const fallbackLoc = getMapLocationById(data.cityMap.startLocation) || visible[0] || null;
     const curLoc = getMapLocationById(state.detectiveLocation) || fallbackLoc;
@@ -960,6 +1158,19 @@
     }
   }
 
+  function selectMapLocation(locId) {
+    if (!locId || !getMapLocationById(locId)) return;
+    ui.selectedMapLocation = locId;
+    if (ctx.state && ctx.state.activeTab === "map") {
+      renderCityMapInspector(locId);
+      renderCityMapRoster();
+      document.querySelectorAll(".map-pin").forEach((el) => {
+        el.classList.toggle("selected", el.dataset.loc === locId);
+      });
+      drawMapPreviewRoute(locId);
+    }
+  }
+
   SLID.views.map = renderCityMap;
 
   Object.assign(SLID, {
@@ -967,6 +1178,7 @@
     getEffectiveMapAddress,
     getMapLocationById,
     syncDetectiveLocation,
+    selectMapLocation,
     findMapRoute,
     buildSmoothSvgPath,
     getMapLocationDesc,

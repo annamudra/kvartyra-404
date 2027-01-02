@@ -17,6 +17,20 @@
     return keys.find((k) => SLID.cases[k] && SLID.cases[k].data) || keys[0] || null;
   }
 
+  function resolveValidStartTab() {
+    const tab = (ctx.state && ctx.state.activeTab) || "map";
+    if (tab === "lab") {
+      if (!(ctx.data && ctx.data.lab)) return "map";
+      const labLoc = ((ctx.data.cityMap && ctx.data.cityMap.locations) || []).find(
+        (l) => l && l.type === "lab"
+      );
+      if (labLoc && labLoc.requiresStateFlag && !(ctx.state && ctx.state[labLoc.requiresStateFlag])) {
+        return "map";
+      }
+    }
+    return !SLID.views[tab] && tab !== "interrogations" ? "map" : tab;
+  }
+
   function applyCaseDomBindings(data) {
     if (!data || !data.meta || typeof document === "undefined") return;
     const brandTitle = document.querySelector(".brand-title");
@@ -63,6 +77,9 @@
     if (closeBtn) closeBtn.classList.toggle("hidden", !canClose);
     renderCatalog();
     if (overlay) overlay.classList.remove("hidden");
+    if (typeof SLID.syncEvidenceDockVisibility === "function") {
+      SLID.syncEvidenceDockVisibility();
+    }
   }
 
   function renderCatalog() {
@@ -99,7 +116,7 @@
                 <div class="case-card-badges">
                   <span class="case-mini-badge">⏱️ ${escapeHtml(item.duration || "20–40 хв")}</span>
                   <span class="case-mini-badge">🔎 ${evFound} / ${evTotal}</span>
-                  <span class="case-mini-badge gold" title="Живі сюжетні події, які відкриваються від твоїх рішень на допитах">⚡ Повороти: ${discoveredTwists} / ${totalTwists}</span>
+                  <span class="case-mini-badge gold" title="Живі сюжетні події, які відкриваються від Ваших рішень на допитах">⚡ Повороти: ${discoveredTwists} / ${totalTwists}</span>
                   ${canSeeRecon ? `<span class="case-mini-badge green">✓ Розкрито</span>` : ""}
                 </div>
                 <div class="case-card-actions">
@@ -162,11 +179,14 @@
     }
 
     SLID.updateCounters();
-          SLID.switchTab((ctx.state && ctx.state.activeTab) || "map");
+          SLID.switchTab(resolveValidStartTab());
         }
         document.getElementById("catalog-overlay").classList.add("hidden");
         if (ctx.state && !ctx.state.started) {
           document.getElementById("prologue-overlay").classList.remove("hidden");
+        }
+        if (typeof SLID.syncEvidenceDockVisibility === "function") {
+          SLID.syncEvidenceDockVisibility();
         }
       });
     });
@@ -190,9 +210,12 @@
     }
 
     SLID.updateCounters();
-          SLID.switchTab((ctx.state && ctx.state.activeTab) || "map");
+          SLID.switchTab(resolveValidStartTab());
         }
         document.getElementById("catalog-overlay").classList.add("hidden");
+        if (typeof SLID.syncEvidenceDockVisibility === "function") {
+          SLID.syncEvidenceDockVisibility();
+        }
         SLID.openReconstructionModal();
       });
     });
@@ -206,8 +229,8 @@
       return ctx.rules.getDynamicHint(ctx);
     }
     return {
-      title: "Оглянь матеріали справи",
-      text: "Звір знайдені докази на місці події, у смартфоні, на камерах та під час допитів фігурантів."
+      title: "Огляньте матеріали справи",
+      text: "Звірте знайдені докази на місці події, у смартфоні, на камерах та під час допитів фігурантів."
     };
   }
 
@@ -226,7 +249,7 @@
         <strong style="display:block; margin-bottom:6px;">${escapeHtml(hint.title)}</strong>
         ${escapeHtml(hint.text)}
       </div>
-      <p style="font-size:0.84rem;">Підказка підлаштовується під твій прогрес і ніколи не спойлерить фінал. Використано підказок: <strong>${state.hintsUsed}</strong>.</p>
+      <p style="font-size:0.84rem;">Підказка підлаштовується під Ваш прогрес і ніколи не спойлерить фінал. Використано підказок: <strong>${state.hintsUsed}</strong>.</p>
       <button id="ok-hint-btn" class="btn btn-secondary" style="width:100%;" type="button">Зрозуміло, повертаюсь до справи</button>
     `;
     document.getElementById("hint-modal").classList.remove("hidden");
@@ -367,14 +390,136 @@
   }
 
   // ==========================================================================
+  // НИЖНІЙ ДОК ДОКАЗІВ ТА ВІДСТЕЖЕННЯ КООРДИНАТ КЛІКУ
+  // ==========================================================================
+  let pointerListenerBound = false;
+
+  function bindGlobalPointerTracker() {
+    if (pointerListenerBound || typeof window === "undefined") return;
+    pointerListenerBound = true;
+    const recordPointer = (e) => {
+      if (!e) return;
+      const x = typeof e.clientX === "number" ? e.clientX : null;
+      const y = typeof e.clientY === "number" ? e.clientY : null;
+      if (x === null || y === null) return;
+      if (x === 0 && y === 0 && e.detail === 0) {
+        const active = typeof document !== "undefined" ? document.activeElement : null;
+        if (active && active !== document.body && typeof active.getBoundingClientRect === "function") {
+          const r = active.getBoundingClientRect();
+          if (r.width > 0 || r.height > 0) {
+            ui.lastPointer = { x: r.left + r.width / 2, y: r.top + r.height / 2, time: Date.now() };
+          }
+        }
+        return;
+      }
+      ui.lastPointer = { x, y, time: Date.now() };
+    };
+    window.addEventListener("pointerdown", recordPointer, { capture: true, passive: true });
+    window.addEventListener("click", recordPointer, { capture: true, passive: true });
+  }
+
+  function initEvidenceDock() {
+    if (typeof document === "undefined") return;
+
+    if (typeof SLID.applyDockCollapsed === "function" && typeof SLID.loadDockCollapsed === "function") {
+      SLID.applyDockCollapsed(SLID.loadDockCollapsed(), false);
+    }
+
+    const openBtn = document.getElementById("evidence-dock-open-btn");
+    if (openBtn) {
+      openBtn.addEventListener("click", () => {
+        SLID.SFX.pinKey();
+        SLID.switchTab("notebook");
+        SLID.switchSubtab("evidence");
+      });
+    }
+
+    const toggleBtn = document.getElementById("evidence-dock-toggle-btn");
+    if (toggleBtn) {
+      toggleBtn.addEventListener("click", () => {
+        SLID.SFX.pinKey();
+        if (typeof SLID.toggleEvidenceDock === "function") {
+          SLID.toggleEvidenceDock();
+        }
+      });
+    }
+
+    const strip = document.getElementById("evidence-dock-strip");
+    if (strip) {
+      strip.addEventListener("click", (e) => {
+        const target = e.target;
+        const item =
+          target && typeof target.closest === "function"
+            ? target.closest(".evidence-dock-item[data-evidence-id]")
+            : null;
+        if (!item) return;
+        const evId = item.dataset.evidenceId;
+        if (!evId) return;
+
+        if (typeof SLID.openEvidenceLightbox === "function") {
+          SLID.openEvidenceLightbox(evId);
+        } else {
+          SLID.SFX.pinKey();
+          const state = ctx.state;
+          if (state && Array.isArray(state.unseenEvidence) && state.unseenEvidence.includes(evId)) {
+            state.unseenEvidence = state.unseenEvidence.filter((x) => x !== evId);
+            SLID.saveState();
+            SLID.updateCounters();
+          }
+          const ev = ctx.data && ctx.data.evidence && ctx.data.evidence[evId];
+          if (ev && typeof SLID.openLightboxHtml === "function") {
+            const esc = SLID.escapeHtml;
+            SLID.openLightboxHtml(
+              `<div class="ev-lightbox-sheet"><h3 class="ev-lb-title">${esc(ev.title)}</h3><p>${esc(ev.detail || ev.summary || "")}</p></div>`,
+              `ДОКАЗ № ${SLID.getEvidenceNumber(evId)} · ${ev.short || ev.title}`
+            );
+          }
+        }
+      });
+
+      strip.addEventListener(
+        "wheel",
+        (e) => {
+          if (strip.scrollWidth <= strip.clientWidth) return;
+          if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+            strip.scrollLeft += e.deltaY;
+            e.preventDefault();
+          }
+        },
+        { passive: false }
+      );
+    }
+
+    if (typeof SLID.syncEvidenceDockVisibility === "function") {
+      SLID.syncEvidenceDockVisibility();
+      if (typeof MutationObserver !== "undefined") {
+        const dockVisObserver = new MutationObserver(() => {
+          SLID.syncEvidenceDockVisibility();
+        });
+        ["catalog-overlay", "prologue-overlay", "ending-modal"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) {
+            dockVisObserver.observe(el, { attributes: true, attributeFilter: ["class"] });
+          }
+        });
+      }
+    }
+  }
+
+  // ==========================================================================
   // ІНІЦІАЛІЗАЦІЯ ПЛАТФОРМИ
   // ==========================================================================
   function init() {
     if (!bootCase(resolveDefaultCaseId())) return;
 
+    bindGlobalPointerTracker();
     initReadingPrefs();
+    initEvidenceDock();
     if (!ctx.state.started) {
       openCatalog(false);
+    }
+    if (typeof SLID.syncEvidenceDockVisibility === "function") {
+      SLID.syncEvidenceDockVisibility();
     }
 
     const sfxBtn = document.getElementById("sfx-btn");
@@ -405,6 +550,9 @@
         ctx.state.started = true;
         SLID.saveState();
         document.getElementById("prologue-overlay").classList.add("hidden");
+        if (typeof SLID.syncEvidenceDockVisibility === "function") {
+          SLID.syncEvidenceDockVisibility();
+        }
       });
     });
 
@@ -516,6 +664,9 @@
     });
     document.getElementById("close-catalog-btn").addEventListener("click", () => {
       document.getElementById("catalog-overlay").classList.add("hidden");
+      if (typeof SLID.syncEvidenceDockVisibility === "function") {
+        SLID.syncEvidenceDockVisibility();
+      }
     });
 
     document.getElementById("toggle-questions-btn").addEventListener("click", () => {
@@ -588,18 +739,27 @@
       document.getElementById("hint-modal").classList.add("hidden");
     });
 
+    const lightboxEl = document.getElementById("lightbox-modal");
     document.getElementById("close-lightbox-btn").addEventListener("click", () => {
-      document.getElementById("lightbox-modal").classList.add("hidden");
+      SLID.closeLightbox();
     });
-    document.getElementById("lightbox-zoom-btn").addEventListener("click", (e) => {
-      const btn = e.currentTarget;
-      const target = document.getElementById("lb-target");
-      if (!target) return;
-      const zoomed = btn.dataset.zoomed === "1";
-      target.classList.toggle("zoomed", !zoomed);
-      btn.dataset.zoomed = zoomed ? "0" : "1";
-      btn.textContent = zoomed ? "🔍 Збільшити" : "🔎 Зменшити";
-    });
+    if (lightboxEl && typeof MutationObserver !== "undefined") {
+      const lbObserver = new MutationObserver(() => {
+        if (lightboxEl.classList.contains("hidden")) {
+          const stage = document.getElementById("lightbox-stage");
+          if (stage && stage.innerHTML) {
+            stage.scrollTop = 0;
+            stage.scrollLeft = 0;
+            stage.innerHTML = "";
+          }
+          SLID.resetHorizontalScroll();
+          if (typeof requestAnimationFrame === "function") {
+            requestAnimationFrame(SLID.resetHorizontalScroll);
+          }
+        }
+      });
+      lbObserver.observe(lightboxEl, { attributes: true, attributeFilter: ["class"] });
+    }
 
     document.getElementById("player-notes").addEventListener("input", (e) => {
       ctx.state.playerNotes = e.target.value;
@@ -618,6 +778,10 @@
       if (!m) return;
       m.addEventListener("click", (e) => {
         if (e.target === m) {
+          if (id === "lightbox-modal") {
+            SLID.closeLightbox();
+            return;
+          }
           m.classList.add("hidden");
           if (id === "story-event-modal") {
             SLID.refreshActiveView();
@@ -646,8 +810,15 @@
       const state = ctx.state;
       if (!state) return;
       if (e.key === "Escape") {
+        const bookEl = document.getElementById("lab-book-backdrop");
+        if (bookEl) {
+          const closeBookBtn = bookEl.querySelector("#lab-book-close-btn");
+          if (closeBookBtn) closeBookBtn.click();
+          return;
+        }
         const modalPriority = [
           "lightbox-modal",
+          "clue-popup-modal",
           "story-event-modal",
           "board-deduction-modal",
           "present-modal",
@@ -660,6 +831,10 @@
         for (const id of modalPriority) {
           const el = document.getElementById(id);
           if (el && !el.classList.contains("hidden")) {
+            if (id === "lightbox-modal") {
+              SLID.closeLightbox();
+              return;
+            }
             el.classList.add("hidden");
             if (id === "story-event-modal") {
               SLID.refreshActiveView();
@@ -742,7 +917,7 @@
     }
 
     SLID.updateCounters();
-    SLID.switchTab(ctx.state.activeTab || "map");
+    SLID.switchTab(resolveValidStartTab());
 
     if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
       navigator.serviceWorker.register("./sw.js").catch(() => {});

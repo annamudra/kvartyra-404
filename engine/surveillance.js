@@ -127,8 +127,7 @@
       bottomHtml = `
         <div class="forensic-box">
           <h4>🔎 Вільний огляд кадру</h4>
-          <p>Якщо помічаєш на зображенні важливу особу, підозрілу деталь або нестиковку — клікни прямо по ній на кадрі (також зручно порівнювати 2 кадри поруч).</p>
-          <div id="forensic-feedback" class="forensic-feedback"></div>
+          <p>Якщо помічаєте на зображенні важливу особу, підозрілу деталь або нестиковку — клікніть прямо по ній на кадрі (також зручно порівнювати 2 кадри поруч).</p>
         </div>
       `;
     }
@@ -154,7 +153,16 @@
 
     if (armed) {
       const screenEl = viewer.querySelector("#cctv-interactive-screen");
+      const clearTempPopovers = () => {
+        screenEl
+          .querySelectorAll(".forensic-miss-dot, .forensic-miss-bubble, .forensic-target-dot, .forensic-conclusion-popover")
+          .forEach((el) => el.remove());
+      };
+
       screenEl.addEventListener("click", (e) => {
+        if (e.target.closest(".forensic-conclusion-popover") || e.target.closest("#cctv-open-zoom")) {
+          return;
+        }
         const rect = screenEl.getBoundingClientRect();
         const xPct = ((e.clientX - rect.left) / rect.width) * 100;
         const yPct = ((e.clientY - rect.top) / rect.height) * 100;
@@ -165,6 +173,69 @@
           );
 
         if (hit) {
+          const conclusion = frame.analysis.conclusion;
+          if (conclusion && Array.isArray(conclusion.options) && conclusion.options.length) {
+            SLID.SFX.pinKey();
+            clearTempPopovers();
+
+            const dot = document.createElement("div");
+            dot.className = "forensic-target-dot";
+            dot.style.left = `${xPct}%`;
+            dot.style.top = `${yPct}%`;
+            screenEl.appendChild(dot);
+
+            const pop = document.createElement("div");
+            const hCls = xPct < 28 ? "align-left" : xPct > 72 ? "align-right" : "align-center";
+            const vCls = yPct > 55 ? "place-above" : "place-below";
+            pop.className = `forensic-conclusion-popover ${hCls} ${vCls}`;
+            pop.style.left = `${xPct}%`;
+            pop.style.top = `${yPct}%`;
+            pop.innerHTML = `
+              <div class="forensic-pop-head">
+                <span>${escapeHtml(conclusion.question || "Що тут не сходиться?")}</span>
+                <button class="forensic-pop-close" type="button" aria-label="Закрити">✕</button>
+              </div>
+              <div class="forensic-pop-opts">
+                ${conclusion.options
+                  .map(
+                    (opt) =>
+                      `<button class="forensic-opt-btn" type="button" data-opt-id="${escapeHtml(opt.id)}">${escapeHtml(opt.label)}</button>`
+                  )
+                  .join("")}
+              </div>
+              <div class="forensic-pop-feedback"></div>
+            `;
+            pop.addEventListener("click", (ev) => ev.stopPropagation());
+            pop.querySelector(".forensic-pop-close").addEventListener("click", () => {
+              SLID.SFX.pinKey();
+              clearTempPopovers();
+            });
+            const fbEl = pop.querySelector(".forensic-pop-feedback");
+            pop.querySelectorAll(".forensic-opt-btn").forEach((btn) => {
+              btn.addEventListener("click", () => {
+                const chosen = conclusion.options.find((o) => o.id === btn.dataset.optId);
+                if (!chosen) return;
+                if (chosen.correct) {
+                  SLID.SFX.forensicHit();
+                  SLID.collectEvidence(frame.analysis.evidenceId, true);
+                  SLID.showToast(
+                    frame.analysis.toastTitle || "АНОМАЛІЮ ВИЯВЛЕНО!",
+                    data.evidence[frame.analysis.evidenceId].title
+                  );
+                  renderSurveillance();
+                } else {
+                  SLID.SFX.forensicMiss();
+                  btn.classList.add("is-wrong");
+                  fbEl.textContent =
+                    conclusion.wrongHint ||
+                    "Не зовсім. Перевірте інші матеріали й порівняйте із сусідніми кадрами.";
+                }
+              });
+            });
+            screenEl.appendChild(pop);
+            return;
+          }
+
           SLID.SFX.forensicHit();
           SLID.collectEvidence(frame.analysis.evidenceId, true);
           SLID.showToast(
@@ -174,18 +245,27 @@
           renderSurveillance();
         } else {
           SLID.SFX.forensicMiss();
+          clearTempPopovers();
+
           const miss = document.createElement("div");
           miss.className = "forensic-miss-dot";
           miss.style.left = `${xPct}%`;
           miss.style.top = `${yPct}%`;
           screenEl.appendChild(miss);
           setTimeout(() => miss.remove(), 920);
-          const fb = document.getElementById("forensic-feedback");
-          if (fb) {
-            fb.textContent = hasAnalysis
-              ? `✕ ${frame.analysis.missHint}`
-              : "✕ На цьому кадрі аномалій не зафіксовано. Спробуй уважно оглянути інші записи або порівняти кадри поруч.";
-          }
+
+          const msg = hasAnalysis
+            ? `✕ ${frame.analysis.missHint}`
+            : "✕ На цьому кадрі аномалій не зафіксовано. Спробуйте уважно оглянути інші записи або порівняти кадри поруч.";
+          const bubble = document.createElement("div");
+          const hCls = xPct < 26 ? "align-left" : xPct > 74 ? "align-right" : "align-center";
+          const vCls = yPct > 68 ? "place-above" : "place-below";
+          bubble.className = `forensic-miss-bubble ${hCls} ${vCls}`;
+          bubble.style.left = `${xPct}%`;
+          bubble.style.top = `${yPct}%`;
+          bubble.textContent = msg;
+          screenEl.appendChild(bubble);
+          setTimeout(() => bubble.remove(), 3600);
         }
       });
     }

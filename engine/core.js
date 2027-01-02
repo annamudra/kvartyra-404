@@ -1,11 +1,11 @@
 // ============================================================================
-// ПЛАТФОРМА «СЛІД» v4.3.9 — Ядро рушія (неймспейс, UI-контекст, аудіо, утиліти)
+// ПЛАТФОРМА «СЛІД» v4.8.2 — Ядро рушія (неймспейс, UI-контекст, аудіо, утиліти)
 // ============================================================================
 
 (function (SLID) {
   "use strict";
 
-  SLID.VERSION = "4.3.9";
+  SLID.VERSION = "4.8.2";
   SLID.cases = SLID.cases || {};
   SLID.catalog = SLID.catalog || [];
   SLID.views = SLID.views || {};
@@ -37,7 +37,8 @@
       notebookReturnTab: null,
       mapTravelAnim: null,
       typewriterTimer: null,
-      typewriterFinishFn: null
+      typewriterFinishFn: null,
+      lastPointer: null
     };
   }
 
@@ -71,6 +72,7 @@
     SLID.ui.mapTravelAnim = null;
     SLID.ui.typewriterTimer = null;
     SLID.ui.typewriterFinishFn = null;
+    SLID.ui.lastPointer = null;
   };
 
   SLID.registerCase = function registerCase(caseId, partial) {
@@ -380,30 +382,170 @@
     }, 3600);
   }
 
+  function resetHorizontalScroll() {
+    if (typeof window !== "undefined" && window.scrollX !== 0) {
+      window.scrollTo(0, window.scrollY);
+    }
+    if (typeof document !== "undefined") {
+      if (document.documentElement && document.documentElement.scrollLeft !== 0) {
+        document.documentElement.scrollLeft = 0;
+      }
+      if (document.body && document.body.scrollLeft !== 0) {
+        document.body.scrollLeft = 0;
+      }
+      const shell = document.getElementById("app-shell");
+      if (shell && shell.scrollLeft !== 0) shell.scrollLeft = 0;
+      const main = document.querySelector(".main-content");
+      if (main && main.scrollLeft !== 0) main.scrollLeft = 0;
+      const phoneScreen = document.getElementById("phone-screen");
+      if (phoneScreen && phoneScreen.scrollLeft !== 0) phoneScreen.scrollLeft = 0;
+    }
+  }
+
   function openLightboxImage(src, title) {
     const modal = document.getElementById("lightbox-modal");
     const stage = document.getElementById("lightbox-stage");
-    const zoomBtn = document.getElementById("lightbox-zoom-btn");
     const titleEl = document.getElementById("lightbox-title");
-    if (!modal || !stage || !zoomBtn) return;
+    if (!modal || !stage) return;
     if (titleEl) titleEl.textContent = title || "Перегляд зображення";
-    stage.innerHTML = `<img src="${src}" alt="${escapeHtml(title || "")}" class="lightbox-img" id="lb-target" />`;
-    zoomBtn.dataset.zoomed = "0";
-    zoomBtn.textContent = "🔍 Збільшити 1.7×";
     modal.classList.remove("hidden");
+    stage.innerHTML = `<img src="${src}" decoding="async" alt="${escapeHtml(title || "")}" class="lightbox-img" id="lb-target" />`;
+    stage.scrollTop = 0;
+    stage.scrollLeft = 0;
+    modal.scrollTop = 0;
+    modal.scrollLeft = 0;
+    resetHorizontalScroll();
   }
 
   function openLightboxHtml(html, title) {
     const modal = document.getElementById("lightbox-modal");
     const stage = document.getElementById("lightbox-stage");
-    const zoomBtn = document.getElementById("lightbox-zoom-btn");
     const titleEl = document.getElementById("lightbox-title");
-    if (!modal || !stage || !zoomBtn) return;
+    if (!modal || !stage) return;
     if (titleEl) titleEl.textContent = title || "Перегляд документа";
-    stage.innerHTML = `<div class="lightbox-doc-wrap" id="lb-target">${html}</div>`;
-    zoomBtn.dataset.zoomed = "0";
-    zoomBtn.textContent = "🔍 Збільшити";
     modal.classList.remove("hidden");
+    stage.innerHTML = `<div class="lightbox-doc-wrap" id="lb-target">${html}</div>`;
+    stage.querySelectorAll("img[loading]").forEach((img) => {
+      img.removeAttribute("loading");
+      img.loading = "eager";
+    });
+    stage.scrollTop = 0;
+    stage.scrollLeft = 0;
+    modal.scrollTop = 0;
+    modal.scrollLeft = 0;
+    resetHorizontalScroll();
+  }
+
+  function closeCluePopup() {
+    const el = document.getElementById("clue-popup-modal");
+    if (!el) return;
+    el.classList.add("hidden");
+    const body = el.querySelector("#clue-popup-body");
+    if (body) body.innerHTML = "";
+    if (typeof el._onClose === "function") {
+      const fn = el._onClose;
+      el._onClose = null;
+      fn();
+    }
+  }
+
+  function openCluePopup(opts = {}) {
+    let el = document.getElementById("clue-popup-modal");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "clue-popup-modal";
+      el.className = "modal-backdrop hidden clue-popup-backdrop";
+      el.setAttribute("role", "dialog");
+      el.setAttribute("aria-modal", "true");
+      el.innerHTML = `
+        <div class="modal-box clue-popup-box">
+          <div class="modal-head clue-popup-head">
+            <div>
+              <span class="eyebrow" id="clue-popup-eyebrow"></span>
+              <h3 id="clue-popup-title"></h3>
+            </div>
+            <div class="clue-popup-head-right">
+              <span id="clue-popup-badge"></span>
+              <button id="clue-popup-close-btn" class="close-btn" type="button" aria-label="Закрити">✕</button>
+            </div>
+          </div>
+          <div id="clue-popup-body" class="clue-popup-body"></div>
+        </div>
+      `;
+      document.body.appendChild(el);
+      el.addEventListener("click", (e) => {
+        if (e.target === el) closeCluePopup();
+      });
+      el.querySelector("#clue-popup-close-btn").addEventListener("click", closeCluePopup);
+    }
+
+    const eyeEl = el.querySelector("#clue-popup-eyebrow");
+    const titleEl = el.querySelector("#clue-popup-title");
+    const badgeEl = el.querySelector("#clue-popup-badge");
+    const bodyEl = el.querySelector("#clue-popup-body");
+    if (eyeEl) eyeEl.textContent = opts.eyebrow || "";
+    if (titleEl) titleEl.textContent = opts.title || "";
+    if (badgeEl) badgeEl.innerHTML = opts.badgeHtml || "";
+    if (bodyEl) bodyEl.innerHTML = opts.bodyHtml || "";
+    el._onClose = typeof opts.onClose === "function" ? opts.onClose : null;
+    el.classList.remove("hidden");
+
+    if (typeof opts.onMount === "function" && bodyEl) {
+      opts.onMount(bodyEl, closeCluePopup);
+    }
+    return el;
+  }
+
+  function closeLightbox() {
+    const modal = document.getElementById("lightbox-modal");
+    const stage = document.getElementById("lightbox-stage");
+    if (
+      modal &&
+      typeof document !== "undefined" &&
+      document.activeElement &&
+      modal.contains(document.activeElement) &&
+      typeof document.activeElement.blur === "function"
+    ) {
+      document.activeElement.blur();
+    }
+    if (stage) {
+      stage.scrollTop = 0;
+      stage.scrollLeft = 0;
+      stage.innerHTML = "";
+    }
+    if (modal) {
+      modal.scrollTop = 0;
+      modal.scrollLeft = 0;
+      modal.classList.add("hidden");
+    }
+    resetHorizontalScroll();
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(resetHorizontalScroll);
+    }
+  }
+
+  function isReducedMotion() {
+    if (typeof document !== "undefined") {
+      const root = document.documentElement;
+      const body = document.body;
+      if (root && (root.classList.contains("reduced-motion") || root.dataset.reducedMotion === "true")) {
+        return true;
+      }
+      if (body && (body.classList.contains("reduced-motion") || body.dataset.reducedMotion === "true")) {
+        return true;
+      }
+      if (typeof document.querySelector === "function" && document.querySelector('[data-reduced-motion="true"]')) {
+        return true;
+      }
+    }
+    if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+      try {
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return true;
+      } catch {
+        // ignore matchMedia errors
+      }
+    }
+    return false;
   }
 
   Object.assign(SLID, {
@@ -414,6 +556,7 @@
     getCategoryIcon,
     escapeHtml,
     formatTime,
+    isReducedMotion,
     getPhoneClueEvidenceIds,
     getPhoneCluesProgress,
     getSurveillanceClueEvidenceIds,
@@ -425,7 +568,11 @@
     toggleRainSound,
     stopVoicePlayback,
     showToast,
+    resetHorizontalScroll,
     openLightboxImage,
-    openLightboxHtml
+    openLightboxHtml,
+    openCluePopup,
+    closeCluePopup,
+    closeLightbox
   });
 })((window.SLID = window.SLID || {}));

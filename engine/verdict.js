@@ -37,8 +37,8 @@
     const warnThreshold = (data.verdict && Number.isFinite(data.verdict.warnThreshold)) ? data.verdict.warnThreshold : Math.ceil(totalEv * 0.65);
     const warn =
       count < warnThreshold
-        ? `<div class="verdict-warn">⚠️ У тебе поки зібрано <strong>${count} із ${totalEv}</strong> доказів. Ти можеш висунути звинувачення вже зараз, але ризикуєш пропустити вирішальний поворот!</div>`
-        : `<div class="verdict-warn" style="background:var(--green-soft); border-color:rgba(62,207,142,0.4); color:#b8f5d8;">✓ Зібрано <strong>${count} із ${totalEv}</strong> доказів · Червоних ниток: <strong>${state.boardLinksFound.length} / ${totalLinks}</strong>. Ти готова скласти повну картину ${escapeHtml(nightLabel)}!</div>`;
+        ? `<div class="verdict-warn">⚠️ У Вас поки зібрано <strong>${count} із ${totalEv}</strong> доказів. Ви можете висунути звинувачення вже зараз, але ризикуєте пропустити вирішальний поворот!</div>`
+        : `<div class="verdict-warn" style="background:var(--green-soft); border-color:rgba(62,207,142,0.4); color:#b8f5d8;">✓ Зібрано <strong>${count} із ${totalEv}</strong> доказів · Червоних ниток: <strong>${state.boardLinksFound.length} / ${totalLinks}</strong>. Ви готові скласти повну картину ${escapeHtml(nightLabel)}!</div>`;
 
     const twistsSummaryHtml =
       activeTwists.length === 0
@@ -59,7 +59,7 @@
 
     wrap.innerHTML = `
       <span class="eyebrow">ФІНАЛЬНЕ ВИКРИТТЯ · ПОТРІБНІ ТОЧНІ ВИСНОВКИ</span>
-      <h3 style="font-family:var(--font-serif); font-size:1.5rem; margin-bottom:14px;">Подай остаточний звіт слідчому</h3>
+      <h3 style="font-family:var(--font-serif); font-size:1.5rem; margin-bottom:14px;">Подайте остаточний звіт слідчому</h3>
       <div class="endings-badge-row">
         ${twistsSummaryHtml}
         ${
@@ -375,7 +375,7 @@
     c2d.textAlign = "right";
     c2d.fillStyle = "#e6aa3e";
     c2d.font = '600 16px "Inter", system-ui, sans-serif';
-    c2d.fillText("Спробуй розкрити справу за один вечір →", W - 68, 628);
+    c2d.fillText("Спробуйте розкрити справу за один вечір →", W - 68, 628);
     c2d.textAlign = "left";
   }
 
@@ -422,7 +422,7 @@
     const missing = qs.filter((q) => !ans[q.id]);
     if (missing.length > 0) {
       SLID.SFX.pinError();
-      SLID.showToast("НЕПОВНИЙ ЗВІТ", `Обери відповідь на всі ${totalQs} запитань вердикту.`);
+      SLID.showToast("НЕПОВНИЙ ЗВІТ", `Оберіть відповідь на всі ${totalQs} запитань вердикту.`);
       return;
     }
 
@@ -467,7 +467,7 @@
       styleLine,
       `⏱️ Час: ${SLID.formatTime(state.elapsedSeconds)} · 💡 Підказок: ${state.hintsUsed}`,
       `🔎 Докази: ${state.collectedEvidence.length}/${totalEv} · 🧵 Нитки: ${state.boardLinksFound.length}/${totalLinks} · ⚡ Викриття: ${Object.keys(state.brokenConfrontations).length}/${breaksTotal}`,
-      `Без спойлерів — спробуй розкрити справу теж:`,
+      `Без спойлерів — спробуйте розкрити справу теж:`,
       shareUrl
     ].join("\n");
 
@@ -482,7 +482,7 @@
           `
           : `
             <div class="ending-consequences">
-              <div class="ending-cons-head">⚡ НАСЛІДКИ ТВОЇХ РІШЕНЬ ПІД ЧАС РОЗСЛІДУВАННЯ (${activeTwists.length} / ${totalTwists})</div>
+              <div class="ending-cons-head">⚡ НАСЛІДКИ ВАШИХ РІШЕНЬ ПІД ЧАС РОЗСЛІДУВАННЯ (${activeTwists.length} / ${totalTwists})</div>
               <ul class="ending-cons-list">
                 ${activeTwists
                   .map(
@@ -599,7 +599,7 @@
           link.click();
           SLID.showToast("КАРТКУ ЗБЕРЕЖЕНО", "Файл PNG без спойлерів готовий до публікації.");
         } catch {
-          SLID.showToast("ЕКСПОРТ", "Не вдалося зберегти PNG — скористайся текстовою версією.");
+          SLID.showToast("ЕКСПОРТ", "Не вдалося зберегти PNG — скористайтеся текстовою версією.");
         }
       });
     }
@@ -628,7 +628,7 @@
             });
           } catch (err) {
             if (err && err.name !== "AbortError") {
-              SLID.showToast("ШЕРИНГ", "Спробуй завантажити PNG або скопіювати текст.");
+              SLID.showToast("ШЕРИНГ", "Спробуйте завантажити PNG або скопіювати текст.");
             }
           }
         }, "image/png");
@@ -638,9 +638,9 @@
     document.getElementById("copy-share-btn").addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(shareText);
-        SLID.showToast("СКОПІЙОВАНО!", "Можеш сміливо скинути результат — спойлерів усередині немає.");
+        SLID.showToast("СКОПІЙОВАНО!", "Можете сміливо скинути результат — спойлерів усередині немає.");
       } catch {
-        SLID.showToast("РЕЗУЛЬТАТ", "Виділи текст картки вище, щоб скопіювати.");
+        SLID.showToast("РЕЗУЛЬТАТ", "Виділіть текст картки вище, щоб скопіювати.");
       }
     });
 

@@ -6,15 +6,15 @@
   "use strict";
 
   const presentThumbs = {
-    ev_chat_marko: `<img loading="lazy" decoding="async" src="assets/portrait-marko.jpg" alt="" class="present-thumb-img" />`,
-    ev_chat_olena_sms: `<img loading="lazy" decoding="async" src="assets/portrait-olena.jpg" alt="" class="present-thumb-img" />`,
-    ev_chat_daryna: `<img loading="lazy" decoding="async" src="assets/portrait-daryna.jpg" alt="" class="present-thumb-img" />`,
-    ev_olena_alibi: `<img loading="lazy" decoding="async" src="assets/portrait-olena.jpg" alt="" class="present-thumb-img" />`,
-    ev_dvr_log: `<img loading="lazy" decoding="async" src="assets/portrait-roman.jpg" alt="" class="present-thumb-img" />`,
-    ev_traffic_cam: `<img loading="lazy" decoding="async" src="assets/portrait-roman.jpg" alt="" class="present-thumb-img" />`,
-    ev_cctv_impostor: `<img loading="lazy" decoding="async" src="assets/cctv-0042.jpg" alt="" class="present-thumb-img" />`,
-    ev_cctv_fake: `<img loading="lazy" decoding="async" src="assets/cctv-2214.jpg" alt="" class="present-thumb-img" />`,
-    ev_gallery_clues: `<img loading="lazy" decoding="async" src="assets/photo-restaurant.jpg" alt="" class="present-thumb-img" />`
+    ev_chat_marko: `<img decoding="async" src="assets/portrait-marko.jpg" alt="" class="present-thumb-img" />`,
+    ev_chat_olena_sms: `<img decoding="async" src="assets/portrait-olena.jpg" alt="" class="present-thumb-img" />`,
+    ev_chat_daryna: `<img decoding="async" src="assets/portrait-daryna.jpg" alt="" class="present-thumb-img" />`,
+    ev_olena_alibi: `<img decoding="async" src="assets/portrait-olena.jpg" alt="" class="present-thumb-img" />`,
+    ev_dvr_log: `<img decoding="async" src="assets/portrait-roman.jpg" alt="" class="present-thumb-img" />`,
+    ev_traffic_cam: `<img decoding="async" src="assets/portrait-roman.jpg" alt="" class="present-thumb-img" />`,
+    ev_cctv_impostor: `<img decoding="async" src="assets/cctv-0042.jpg" alt="" class="present-thumb-img" />`,
+    ev_cctv_fake: `<img decoding="async" src="assets/cctv-2214.jpg" alt="" class="present-thumb-img" />`,
+    ev_gallery_clues: `<img decoding="async" src="assets/photo-restaurant.jpg" alt="" class="present-thumb-img" />`
   };
 
   function renderPreview(ev) {
@@ -93,7 +93,7 @@
       case "ev_chat_marko":
         return `
           <div class="ev-preview ev-prev-chat">
-            <img loading="lazy" decoding="async" src="assets/portrait-marko.jpg" alt="Марко Дорош" class="ev-prev-avatar" />
+            <img decoding="async" src="assets/portrait-marko.jpg" alt="Марко Дорош" class="ev-prev-avatar" />
             <div class="ev-prev-chat-body">
               <div class="ev-prev-chat-name">Марко Дорош <span>13–14.11</span></div>
               <div class="ev-prev-bubble">«Прийду завтра о 21:40. Тільки нікому ні слова…»</div>
@@ -104,9 +104,9 @@
       case "ev_chat_olena_sms":
         return `
           <div class="ev-preview ev-prev-chat">
-            <img loading="lazy" decoding="async" src="assets/portrait-olena.jpg" alt="Олена Савченко" class="ev-prev-avatar" />
+            <img decoding="async" src="assets/portrait-olena.jpg" alt="Олена Савченко" class="ev-prev-avatar" />
             <div class="ev-prev-chat-body">
-              <div class="ev-prev-chat-name">Лєна (Редакція) <span>12–14.11</span></div>
+              <div class="ev-prev-chat-name">Олена (Лєна) · Редакція <span>12–14.11</span></div>
               <div class="ev-prev-bubble">«Дай мені 48 годин, я тягну час і рятую редакцію.»</div>
               <div class="ev-prev-voice-chip">🎙️ Голосове 0:12 · Звертається «Лєна»</div>
             </div>
@@ -115,7 +115,7 @@
       case "ev_chat_daryna":
         return `
           <div class="ev-preview ev-prev-chat">
-            <img loading="lazy" decoding="async" src="assets/portrait-daryna.jpg" alt="Дарина Коваль" class="ev-prev-avatar" />
+            <img decoding="async" src="assets/portrait-daryna.jpg" alt="Дарина Коваль" class="ev-prev-avatar" />
             <div class="ev-prev-chat-body">
               <div class="ev-prev-chat-name">Дарина (кв. 405) <span>5–14.11</span></div>
               <div class="ev-prev-bubble">«Запускаємо “План В”. Зайдеш о 22:25…»</div>
@@ -126,7 +126,7 @@
       case "ev_gallery_clues":
         return `
           <div class="ev-preview ev-prev-photo">
-            <img loading="lazy" decoding="async" src="assets/photo-restaurant.jpg" alt="Знімок біля ресторану" class="ev-prev-bg-img" />
+            <img decoding="async" src="assets/photo-restaurant.jpg" width="1152" height="864" alt="Знімок біля ресторану" class="ev-prev-bg-img" />
             <div class="ev-prev-photo-scrim"></div>
             <div class="ev-prev-photo-top"><span>🖼️ АРХІВ iPHONE</span><span>3 ЗНІМКИ</span></div>
             <div class="ev-prev-photo-chips"><span>🏥 Травма 13.11</span><span>📐 S-4827</span><span>🍽️ Прага</span></div>
@@ -151,7 +151,7 @@
       case "ev_cctv_impostor":
         return `
           <div class="ev-preview ev-prev-cctv">
-            <img loading="lazy" decoding="async" src="assets/cctv-0042.jpg" alt="Камера 00:42" class="ev-prev-bg-img" />
+            <img decoding="async" src="assets/cctv-0042.jpg" width="1344" height="756" alt="Камера 00:42" class="ev-prev-bg-img" />
             <div class="ev-prev-cctv-scan"></div>
             <div class="ev-prev-cctv-hud">
               <span class="cctv-rec">● REC 00:42:19</span>
@@ -163,7 +163,7 @@
       case "ev_cctv_fake":
         return `
           <div class="ev-preview ev-prev-cctv">
-            <img loading="lazy" decoding="async" src="assets/cctv-2214.jpg" alt="Камера 22:14" class="ev-prev-bg-img" />
+            <img decoding="async" src="assets/cctv-2214.jpg" width="1344" height="756" alt="Камера 22:14" class="ev-prev-bg-img" />
             <div class="ev-prev-cctv-scan"></div>
             <div class="ev-prev-cctv-hud">
               <span class="cctv-rec danger">● REC 22:14:05</span>
@@ -183,7 +183,7 @@
       case "ev_olena_alibi":
         return `
           <div class="ev-preview ev-prev-chat interro">
-            <img loading="lazy" decoding="async" src="assets/portrait-olena.jpg" alt="Олена Савченко" class="ev-prev-avatar" />
+            <img decoding="async" src="assets/portrait-olena.jpg" alt="Олена Савченко" class="ev-prev-avatar" />
             <div class="ev-prev-chat-body">
               <div class="ev-prev-chat-name">АЗС OKKO · Квитанція <span>15.11 · 00:28</span></div>
               <div class="ev-prev-bubble">42-й км Житомирської траси · оплата карткою</div>
@@ -194,7 +194,7 @@
       case "ev_dvr_log":
         return `
           <div class="ev-preview ev-prev-chat interro">
-            <img loading="lazy" decoding="async" src="assets/portrait-roman.jpg" alt="Роман Кривоніс" class="ev-prev-avatar" />
+            <img decoding="async" src="assets/portrait-roman.jpg" alt="Роман Кривоніс" class="ev-prev-avatar" />
             <div class="ev-prev-chat-body">
               <div class="ev-prev-chat-name">Сервер камер ЖК <span>14.11 · 22:09:44</span></div>
               <div class="ev-prev-bubble mono">LOGIN contractor_net_04 → LOOP CAM_01</div>
@@ -205,7 +205,7 @@
       case "ev_traffic_cam":
         return `
           <div class="ev-preview ev-prev-chat interro">
-            <img loading="lazy" decoding="async" src="assets/portrait-roman.jpg" alt="Роман Кривоніс" class="ev-prev-avatar" />
+            <img decoding="async" src="assets/portrait-roman.jpg" alt="Роман Кривоніс" class="ev-prev-avatar" />
             <div class="ev-prev-chat-body">
               <div class="ev-prev-chat-name">«Безпечне місто» <span>14 / 15 / 17.11</span></div>
               <div class="ev-prev-bubble">22:44 Південний міст → Осокорки (повтор ×2)</div>

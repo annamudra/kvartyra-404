@@ -557,11 +557,11 @@
             noEvidenceYet
               ? escapeHtml(
                   (data.ui && data.ui.emptyEvidenceText) ||
-                    "Оглянь документи на робочому столі, місце події, пристрій або камери — знайдені докази з’являться тут."
+                    "Огляньте документи на робочому столі, місце події, пристрій або камери — знайдені докази з’являться тут."
                 )
               : q
               ? `Нічого не знайдено за запитом «${escapeHtml(ui.evidenceSearchQuery.trim())}».`
-              : "У цьому розділі ти ще не зафіксувала жодного доказу — досліди відповідні локації справи."
+              : "У цьому розділі Ви ще не зафіксували жодного доказу — дослідіть відповідні локації справи."
           }</p>
           ${
             noEvidenceYet
@@ -606,7 +606,7 @@
 
         return `
           <article class="evidence-card ${status.isNew ? "is-new" : ""} ${isExpanded ? "is-expanded" : ""}" data-cat="${ev.category}" data-ev-id="${ev.id}">
-            <button class="ev-preview-trigger" data-open-ev="${ev.id}" type="button" title="Натисни, щоб оглянути оригінал у збільшенні">
+            <button class="ev-preview-trigger" data-open-ev="${ev.id}" type="button" title="Натисніть, щоб оглянути оригінал у збільшенні">
               ${getEvidencePreviewHtml(ev)}
               <span class="ev-preview-zoom-hint">🔍 Оригінал</span>
             </button>
@@ -821,8 +821,8 @@
             .join(", ")}</div>`
         : "";
       const selHint = selStats.isComplete
-        ? "Усі зв’язки цієї картки вже знайдено — обери іншу картку або натисни «Скасувати»."
-        : "Тепер натисни на другий доказ, який утворює з ним пару або суперечність.";
+        ? "Усі зв’язки цієї картки вже знайдено — оберіть іншу картку або натисніть «Скасувати»."
+        : "Тепер натисніть на другий доказ, який утворює з ним пару або суперечність.";
 
       statusEl.innerHTML = `
         <div class="board-sel-panel">
@@ -866,7 +866,7 @@
       statusEl.innerHTML = `
         <div class="board-status-row">
           <div class="board-status-text">
-            🧵 Натискай на дві пов’язані картки доказів, щоб натягнути між ними <strong>червону нитку</strong>. Натисни <strong>🔍</strong> на картці, щоб швидко оглянути оригінал.
+            🧵 Натискайте на дві пов’язані картки доказів, щоб натягнути між ними <strong>червону нитку</strong>. Натисніть <strong>🔍</strong> на картці, щоб швидко оглянути оригінал.
           </div>
           <div class="board-status-right">
             ${
@@ -921,7 +921,7 @@
               <span class="board-pin"></span>
               <div class="board-card-ico">🔒</div>
               <div class="board-card-title">Невідомий доказ</div>
-              <div class="board-card-sub">Шукай у розділі: ${escapeHtml(node.hintWhere)}</div>
+              <div class="board-card-sub">Шукайте в розділі: ${escapeHtml(node.hintWhere)}</div>
             </div>
           `;
         }
@@ -1047,7 +1047,7 @@
               `;
             })
             .join("")
-        : `<div class="muted" style="font-size:0.86rem;">Поки не протягнуто жодної червоної нитки. Збери докази й з’єднай першу пару фактів!</div>`;
+        : `<div class="muted" style="font-size:0.86rem;">Поки не протягнуто жодної червоної нитки. Зберіть докази й з’єднайте першу пару фактів!</div>`;
 
       dedEl.querySelectorAll("[data-inspect-ev]").forEach((btn) => {
         btn.addEventListener("click", (e) => {
@@ -1123,7 +1123,7 @@
     const labelB = evB ? `${evB.icon} № ${numB} · ${escapeHtml(evB.short)}` : escapeHtml(match.pair[1]);
 
     if (titleEl) {
-      titleEl.textContent = "Сформулюй висновок";
+      titleEl.textContent = "Сформулюйте висновок";
     }
 
     const recapItems = [
@@ -1136,9 +1136,9 @@
     const shuffled = shuffleArray(ded.options);
     body.innerHTML = `
       <div class="deduction-pair">
-        <button class="deduction-chip is-clickable" type="button" data-deduction-inspect="${escapeHtml(match.pair[0])}" title="Натисни, щоб оглянути оригінал доказу">${labelA} <span class="deduction-chip-ico" aria-hidden="true">🔍</span></button>
+        <button class="deduction-chip is-clickable" type="button" data-deduction-inspect="${escapeHtml(match.pair[0])}" title="Натисніть, щоб оглянути оригінал доказу">${labelA} <span class="deduction-chip-ico" aria-hidden="true">🔍</span></button>
         <span class="deduction-thread-sep" aria-hidden="true">━━━</span>
-        <button class="deduction-chip is-clickable" type="button" data-deduction-inspect="${escapeHtml(match.pair[1])}" title="Натисни, щоб оглянути оригінал доказу">${labelB} <span class="deduction-chip-ico" aria-hidden="true">🔍</span></button>
+        <button class="deduction-chip is-clickable" type="button" data-deduction-inspect="${escapeHtml(match.pair[1])}" title="Натисніть, щоб оглянути оригінал доказу">${labelB} <span class="deduction-chip-ico" aria-hidden="true">🔍</span></button>
       </div>
       ${recapItems ? `<div class="deduction-recap">${recapItems}</div>` : ""}
       <p class="deduction-question">${escapeHtml(ded.question)}</p>
@@ -1199,7 +1199,7 @@
           if (feedbackEl) {
             feedbackEl.classList.remove("hidden", "ok");
             feedbackEl.textContent =
-              opt.wrongNote || "Цей висновок не узгоджується з фактами — звір деталі ще раз.";
+              opt.wrongNote || "Цей висновок не узгоджується з фактами — звірте деталі ще раз.";
           }
         }
       });
@@ -1251,7 +1251,7 @@
       }
     } else {
       SLID.SFX.forensicMiss();
-      SLID.showToast("НЕМАЄ ПРЯМОГО ЗВ’ЯЗКУ", "Ці два докази напряму не утворюють пару — спробуй інше поєднання.");
+      SLID.showToast("НЕМАЄ ПРЯМОГО ЗВ’ЯЗКУ", "Ці два докази напряму не утворюють пару — спробуйте інше поєднання.");
     }
     renderDetectiveBoard();
   }
@@ -1351,7 +1351,7 @@
       const totalTwists = SLID.getStoryEventsList().length;
       const twistsTimelineHtml = activeTwists.length
         ? `
-          <div class="timeline-section-divider">⚡ ПОВОРОТИ ПІД ЧАС ТВОГО РОЗСЛІДУВАННЯ (${activeTwists.length} / ${totalTwists})</div>
+          <div class="timeline-section-divider">⚡ ПОВОРОТИ ПІД ЧАС ВАШОГО РОЗСЛІДУВАННЯ (${activeTwists.length} / ${totalTwists})</div>
           ${activeTwists
             .map(
               (ev) => `
